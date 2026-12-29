@@ -16,33 +16,26 @@
 
 package org.fundamentalos.themepicker.lockscreen
 
-import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.app.WallpaperManager.FLAG_LOCK
 import android.app.WallpaperManager.FLAG_SYSTEM
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
-import org.fundamentalos.ui.material.StillBackdrop
+import org.fundamentalos.lockscreen.editor.Wallpaper
+import org.fundamentalos.lockscreen.editor.readWallpaper
 
 /** [home] is null if both screens share one. [lock] is null if it could not be read. */
-internal class Wallpapers(val lock: StillBackdrop?, val home: StillBackdrop?)
+internal class Wallpapers(val lock: Wallpaper?, val home: Wallpaper?)
 
 /** The wallpapers as still pictures. Of a live one it is a single frame, taken from the wallpaper itself. */
 internal class WallpaperSource(private val activity: ComponentActivity) {
@@ -81,58 +74,10 @@ internal class WallpaperSource(private val activity: ComponentActivity) {
         awaitClose { manager.removeOnColorsChangedListener(listener) }
     }
 
-    private suspend fun load(view: View, which: Int, shared: Boolean): StillBackdrop? {
+    private suspend fun load(view: View, which: Int, shared: Boolean): Wallpaper? {
         val size = activity.windowManager.maximumWindowMetrics.bounds
-        val rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val info = manager.getWallpaperInfo(which)
-        val frame = if (info == null) null
-            else captureLiveWallpaper(view, info, if (shared) FLAG_SYSTEM or FLAG_LOCK else which, size.width(), size.height())
-        return withContext(Dispatchers.Default) {
-            val picture = try {
-                if (info != null) frame ?: info.loadThumbnail(activity.packageManager)?.toBitmap()
-                else {
-                    manager.forgetLoadedWallpaper() // or the one from before may come back
-                    manager.getDrawable(which)?.toBitmap()?.let { visible(it, size.width(), size.height(), rtl) }
-                }
-            } catch (e: SecurityException) {
-                Log.w(TAG, "wallpaper", e)
-                null
-            }
-            picture?.let { StillBackdrop.create(it.darkened(systemDim(which)), size.width(), size.height(), activity.resources.displayMetrics.density) }
-        }
-    }
-
-    /** The system makes every wallpaper that is neither dark nor bright a little darker, but not those of our own engine. */
-    private fun systemDim(which: Int): Float {
-        val hints = manager.getWallpaperColors(which)?.colorHints ?: return 0f
-        if (hints and (WallpaperColors.HINT_SUPPORTS_DARK_TEXT or WallpaperColors.HINT_SUPPORTS_DARK_THEME) != 0) return 0f
-        val id = activity.resources.getIdentifier("config_wallpaperDimAmount", "dimen", "android")
-        return if (id == 0) 0f else activity.resources.getFloat(id)
-    }
-
-    /**
-     * A picture may be wider than the display, so that it can move with the pages of the home screen. WindowManager
-     * shows the side where reading starts until the home screen says otherwise.
-     */
-    private fun visible(b: Bitmap, width: Int, height: Int, rtl: Boolean): Bitmap {
-        val w = (b.height * width / height.toFloat()).roundToInt().coerceAtLeast(1)
-        return if (w >= b.width) b else Bitmap.createBitmap(b, if (rtl) b.width - w else 0, 0, w, b.height)
-    }
-}
-
-private fun Bitmap.darkened(by: Float): Bitmap {
-    if (by <= 0f) return this
-    // The one of the system may be in the memory of the GPU, or in use elsewhere.
-    val copy = copy(Bitmap.Config.ARGB_8888, true) ?: return this
-    Canvas(copy).drawColor(Color.argb(by, 0f, 0f, 0f))
-    return copy
-}
-
-private fun Drawable.toBitmap(): Bitmap? {
-    (this as? BitmapDrawable)?.bitmap?.let { return it }
-    if (intrinsicWidth <= 0 || intrinsicHeight <= 0) return null
-    return Bitmap.createBitmap(intrinsicWidth, intrinsicHeight, Bitmap.Config.ARGB_8888).also {
-        setBounds(0, 0, it.width, it.height)
-        draw(Canvas(it))
+        val frame = manager.getWallpaperInfo(which)
+            ?.let { captureLiveWallpaper(view, it, if (shared) FLAG_SYSTEM or FLAG_LOCK else which, size.width(), size.height()) }
+        return withContext(Dispatchers.Default) { readWallpaper(activity, which, size.width(), size.height(), frame) }
     }
 }

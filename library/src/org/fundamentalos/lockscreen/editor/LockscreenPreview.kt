@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.fundamentalos.themepicker.lockscreen
+package org.fundamentalos.lockscreen.editor
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -36,6 +36,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Dp
@@ -51,31 +52,34 @@ import org.fundamentalos.lockscreen.part.STATUS_HEIGHT
 import org.fundamentalos.lockscreen.part.StatusLine
 import org.fundamentalos.lockscreen.part.StatusText
 import org.fundamentalos.ui.material.LocalBackdrop
-import org.fundamentalos.ui.material.StillBackdrop
+import org.fundamentalos.ui.material.Material
 
 /**
- * The whole lock screen on top of its wallpaper. In SystemUI the wallpaper is a window of its own and the parts are elements
- * of its layout, see FundamentalRootElementProvider.
+ * The whole lock screen on top of its wallpaper. While nothing is edited it is the same as what SystemUI makes of these parts, see
+ * FundamentalRootElementProvider.
  */
 @Composable
 internal fun LockscreenPreview(
     state: LockscreenState,
-    backdrop: StillBackdrop?,
+    wallpaper: Wallpaper?,
     /** Relative to this element. */
     sensor: DpRect,
     /** Height of the system's status bar. */
     statusBar: Dp,
     modifier: Modifier = Modifier,
     editing: LockscreenEditing? = null,
+    /** Of the picture of the wallpaper, with black behind it: the real one may be behind this. */
+    pictureAlpha: () -> Float = { 1f },
     /** The line about charging, as the system words it. */
     charging: String? = null,
 ) {
+    val backdrop = wallpaper?.backdrop
     val lit = rememberBackdropState(backdrop, state, dozeWallpaper = false)
-    BoxWithConstraints(modifier.fillMaxSize().onPlaced { lit.coordinates = it }.background(Color.Black)) {
+    BoxWithConstraints(modifier.fillMaxSize().onPlaced { lit.coordinates = it }) {
         // A new wallpaper lies under the old one, which fades out.
-        AnimatedContent(backdrop, Modifier.fillMaxSize(),
+        AnimatedContent(wallpaper?.picture ?: backdrop?.blurred(Material.Page), Modifier.fillMaxSize().graphicsLayer { alpha = pictureAlpha() }.background(Color.Black),
             { ContentTransform(EnterTransition.None, fadeOut(tween(300)), -1f, null) }) {
-            if (it != null) Image(it.wallpaper, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            if (it != null) Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
         }
         if (backdrop != null) Box(Modifier.fillMaxSize().topShade(backdrop) { 1f })
 

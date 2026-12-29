@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.fundamentalos.themepicker.lockscreen
+package org.fundamentalos.lockscreen.editor
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
@@ -69,7 +69,6 @@ import org.fundamentalos.lockscreen.part.CornerButtonFace
 import org.fundamentalos.lockscreen.part.DatePart
 import org.fundamentalos.lockscreen.part.cornerButton
 import org.fundamentalos.lockscreen.part.lunarDate
-import org.fundamentalos.themepicker.R
 import org.fundamentalos.ui.component.RemoveBadge
 import org.fundamentalos.ui.foundation.continuous
 import org.fundamentalos.ui.foundation.continuousCorner
@@ -79,7 +78,7 @@ import org.fundamentalos.ui.material.material
 import org.fundamentalos.ui.material.materialBorder
 
 /** Reports what the user does in edit mode. */
-class LockscreenEditing(
+internal class LockscreenEditing(
     /** The part whose panel is open; the others then lose their outlines. */
     val open: EditPart?,
     val onOpen: (EditPart) -> Unit,
@@ -88,7 +87,7 @@ class LockscreenEditing(
     val onRemoveButton: (Boolean) -> Unit = {},
 )
 
-enum class EditPart { Clock, Widgets, Start, End, Wallpaper }
+internal enum class EditPart { Clock, Widgets, Start, End, Wallpaper }
 
 // Each is a part of the lock screen with what the user can do to it on top. Without an [LockscreenEditing] it only shows it,
 // so that everything can fade when editing begins and ends.

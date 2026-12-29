@@ -29,31 +29,19 @@ import android.util.Log
 import androidx.compose.runtime.Immutable
 import java.net.URISyntaxException
 import org.fundamentalos.lockscreen.CornerButton
+import org.fundamentalos.lockscreen.editor.Affordance
+import org.fundamentalos.lockscreen.editor.Corners
 import org.fundamentalos.lockscreen.part.buttonGlyph
-
-/** One of the system's quick affordances, which a corner button can be. */
-@Immutable
-internal class Affordance(
-    val button: CornerButton,
-    /** If not, the rest says why, and maybe what to do about it. */
-    val enabled: Boolean,
-    val title: String?,
-    val explanation: String?,
-    val actionText: String?,
-    val action: Intent?,
-)
 
 /** What only SystemUI knows. */
 @Immutable
 internal class SystemUi(
-    /** Empty if the corners cannot be changed at all, for example because of a device policy. */
-    val affordances: List<Affordance>,
-    /** The ids of those in the corners at the moment. */
-    val start: String?,
-    val end: String?,
+    val corners: Corners,
     /** The fingerprint sensor in pixels of the display; null: there is none under it. */
     val sensor: RectF?,
 )
+
+internal const val TAG = "LockscreenEditor"
 
 // SystemUI's CustomizationProviderContract. Its client library would bring in half of SystemUI's shared code.
 private const val SYSTEM_UI = "com.android.systemui"
@@ -77,7 +65,7 @@ internal fun readSystemUi(context: Context): SystemUi {
             text("enablement_explanation"), text("enablement_action_text"), text("enablement_action_intent")?.let(::intent))
     }.filterNotNull()
     val sensor = context.rows(RUNTIME_VALUES) { text("name") to text("value") }.toMap()["udfps_location"]?.let(::sensor)
-    return SystemUi(affordances, selected[SLOT_START], selected[SLOT_END], sensor)
+    return SystemUi(Corners(affordances, selected[SLOT_START], selected[SLOT_END]), sensor)
 }
 
 /** An empty [id] clears the slot. */

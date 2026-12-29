@@ -48,13 +48,13 @@ private fun chargingText(context: Context, i: Intent): String? {
     val volts = i.getIntExtra("max_charging_voltage", 0).let { if (it > 0) it else 5_000_000 } / 1e6
     val watts = i.getIntExtra("max_charging_current", 0) / 1e6 * volts
     val text = when {
-        plugged != 0 && saved -> R.string.fundamental_editor_charging_held
+        plugged != 0 && saved -> R.string.fundamental_charging_held
         !charging -> null
-        full -> R.string.fundamental_editor_charged
-        plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS -> R.string.fundamental_editor_charging_wireless
-        watts > 20 -> R.string.fundamental_editor_charging_fast
-        watts > 0 && watts < 5 -> R.string.fundamental_editor_charging_slow
-        else -> R.string.fundamental_editor_charging
+        full -> R.string.fundamental_charged
+        plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS -> R.string.fundamental_charging_wireless
+        watts > 20 -> R.string.fundamental_charging_fast
+        watts > 0 && watts < 5 -> R.string.fundamental_charging_slow
+        else -> R.string.fundamental_charging
     }
     return text?.let { context.getString(it, percent) }
 }

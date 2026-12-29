@@ -14,18 +14,9 @@
  * limitations under the License.
  */
 
-package org.fundamentalos.themepicker.lockscreen
+package org.fundamentalos.lockscreen.editor
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.provider.Settings
-import android.text.format.DateFormat
-import android.util.Log
 import android.view.RoundedCorner
-import android.view.WindowInsets
-import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -51,8 +42,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,39 +69,31 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.fundamentalos.lockscreen.LockscreenContract
 import org.fundamentalos.lockscreen.LockscreenState
 import org.fundamentalos.lockscreen.clock.ClockState
-import org.fundamentalos.lockscreen.clock.ClockStore
 import org.fundamentalos.lockscreen.clockHeights
 import org.fundamentalos.lockscreen.config.LockscreenConfig
 import org.fundamentalos.lockscreen.config.Widget
 import org.fundamentalos.lockscreen.layout.LockscreenFrame
-import org.fundamentalos.lockscreen.part.LockState
 import org.fundamentalos.lockscreen.part.SensorRing
 import org.fundamentalos.lockscreen.part.lunarDate
-import org.fundamentalos.themepicker.R
 import org.fundamentalos.ui.component.Panel
 import org.fundamentalos.ui.foundation.PillShape
 import org.fundamentalos.ui.foundation.Standard
@@ -122,29 +106,19 @@ import org.fundamentalos.ui.material.LocalBackdrop
 import org.fundamentalos.ui.material.Material
 import org.fundamentalos.ui.material.drawMaterial
 import org.fundamentalos.ui.material.material
-
-internal const val TAG = "LockscreenEditor"
-
-/** How long SystemUI takes to show it, in milliseconds. */
-private const val FADE_IN = 150L
+import org.fundamentalos.ui.material.surface
 
 /** Lock is how it opens and closes: the lock screen as it is, from edge to edge. */
 private enum class Stage { Lock, Choose, Edit }
 
 private val ConfigSaver = Saver<LockscreenConfig, String>({ it.toJson() }, { LockscreenConfig.fromJson(it) })
 
+/** Fills the display. */
 @Composable
-internal fun EditorScreen(
-    activity: EditorActivity,
-    /** The window is opaque from now on. */
-    onCovered: () -> Unit,
-    /** It turns back into the lock screen. */
-    onLeaving: () -> Unit,
-    onClosed: () -> Unit,
-) {
+fun EditorScreen(host: EditorHost) {
     // Everything saveable is what the user has done so far: it outlives the process, for example while the wallpaper
     // picker is open.
-    var draft by rememberSaveable(stateSaver = ConfigSaver) { mutableStateOf(readConfig(activity)) }
+    var draft by rememberSaveable(stateSaver = ConfigSaver) { mutableStateOf(host.saved) }
     var stage by rememberSaveable { mutableStateOf(Stage.Lock) }
     var panel by rememberSaveable { mutableStateOf<EditPart?>(null) }
     // What the user has put into the corners: null is what was there before, "" nothing at all.
@@ -155,115 +129,100 @@ internal fun EditorScreen(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
-    val source = remember { WallpaperSource(activity) }
-    val wallpapers = source.wallpapers
-    WhileStarted(activity) { source.run(view) }
-    val shown = wallpapers?.lock
-
-    var system by remember { mutableStateOf<SystemUi?>(null) }
-    WhileStarted(activity) { system = withContext(Dispatchers.IO) { readSystemUi(activity) } }
-
-    val widgetHost = remember { WidgetHost(activity.applicationContext) }
-    WhileStarted(activity) { widgetHost.run(snapshotFlow { draft.widgets }) }
+    LaunchedEffect(host) { host.run(snapshotFlow { draft.widgets }) }
     // Those of an app that is gone would keep their place forever.
-    LaunchedEffect(widgetHost.widgets) {
-        val known = widgetHost.widgets?.map { it.id }.orEmpty()
+    LaunchedEffect(host.widgets.all) {
+        val known = host.widgets.all?.map { it.id }.orEmpty()
         if (known.isNotEmpty() && draft.widgets.any { it is Widget.Provided && it.id !in known })
             draft = draft.copy(widgets = draft.widgets.filter { it !is Widget.Provided || it.id in known })
     }
 
-    val time = remember { mutableStateOf(LocalDateTime.now()) }
-    var is24Hour by remember { mutableStateOf(DateFormat.is24HourFormat(activity)) }
-    WhileStarted(activity) {
-        is24Hour = DateFormat.is24HourFormat(activity)
-        while (true) {
-            time.value = LocalDateTime.now()
-            delay(1000L - System.currentTimeMillis() % 1000)
-        }
-    }
-    val minute = remember { derivedStateOf { time.value.withSecond(0).withNano(0) } }
-    val clockState = remember(is24Hour) { ClockState({ time.value }, { minute.value }, is24Hour) }
-    var charging by remember { mutableStateOf<String?>(null) }
-    WhileStarted(activity) { chargingFlow(activity).collect { charging = it } }
-
     // One that cannot be used is not on the lock screen either.
-    fun button(id: String?) = system?.affordances?.find { it.button.id == id && it.enabled }?.button
-    val startButton = button(start ?: system?.start)
-    val endButton = button(end ?: system?.end)
-
-    val clockNow by rememberUpdatedState(clockState)
-    val startNow by rememberUpdatedState(startButton)
-    val endNow by rememberUpdatedState(endButton)
-    val clocks = remember { ClockStore(activity.applicationContext) }
-    WhileStarted(activity) { clocks.refresh() }
-    val state = remember {
+    fun button(id: String?) = host.corners?.affordances?.find { it.button.id == id && it.enabled }?.button
+    val startNow by rememberUpdatedState(button(start ?: host.corners?.start))
+    val endNow by rememberUpdatedState(button(end ?: host.corners?.end))
+    val state = remember(host) {
         object : LockscreenState {
             override val config get() = draft
-            override val clocks = clocks
-            override val clock get() = clockNow
-            override val lock get() = if (activity.isOverLockscreen) LockState.Unlocked else LockState.Locked
+            override val clocks get() = host.clocks
+            override val clock get() = host.clock
+            override val lock get() = host.lock
             override val start get() = startNow
             override val end get() = endNow
             override val ticker = null
-            override fun content(id: String) = widgetHost.content(id, minute.value.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+            override fun content(id: String) =
+                host.widgets.content(id, host.clock.minute().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
         }
     }
 
     var leaving by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    val message = remember { MessageState() }
+    val notSaved = stringResource(R.string.fundamental_editor_not_saved)
+    val noPicker = stringResource(R.string.fundamental_editor_no_picker)
+    val homeLater = stringResource(R.string.fundamental_editor_home_later)
     fun close() { panel = null }
     fun leave() {
         close()
-        if (!leaving) onLeaving()
         leaving = true
         stage = Stage.Lock
     }
-    fun done() {
+    fun cancel() {
+        if (saving || leaving) return
+        // It turns back into the lock screen as it is.
+        draft = host.saved
+        start = null
+        end = null
+        leave()
+    }
+    fun save(then: () -> Unit) {
         if (saving || leaving) return
         saving = true
         close()
         scope.launch {
-            val saved = withContext(Dispatchers.IO + NonCancellable) {
-                save(activity, draft, start.takeIf { it != system?.start }, end.takeIf { it != system?.end })
-            }
+            val saved = host.save(draft, start.takeIf { it != host.corners?.start }, end.takeIf { it != host.corners?.end })
             saving = false
-            if (saved) leave() else toast(activity, R.string.fundamental_editor_not_saved)
+            if (saved) then() else message.show(notSaved)
         }
     }
-    BackHandler(!leaving) { if (panel != null) close() else leave() }
+    /** Opening another app from the lock screen ends the editor, so nothing may be lost. */
+    fun away(open: () -> Unit) = if (host.isOverWallpaper) save(open) else open()
+    BackHandler(!leaving) { if (panel != null) close() else cancel() }
 
-    // It opens as the lock screen, so it waits for the parts of that which do not appear one by one.
-    val ready = wallpapers != null && system != null
-    LaunchedEffect(ready) {
-        if (!ready) return@LaunchedEffect
+    LaunchedEffect(host.isReady) {
+        if (!host.isReady) return@LaunchedEffect
+        // First it is seen as the lock screen.
         withFrameNanos {}
-        onCovered()
-        // The lock screen is still in front of it for a moment.
-        if (activity.isOverLockscreen) delay(FADE_IN)
         if (stage == Stage.Lock && !leaving) stage = Stage.Choose
     }
 
     // 0: the lock screen fills the display. 1: it and the home screen lie side by side as cards.
     val small = remember { Animatable(if (stage == Stage.Choose) 1f else 0f) }
+    // The picture of the wallpaper on the card. Where the real one is behind the editor, that takes over at full size.
+    val picture = remember { Animatable(1f) }
     LaunchedEffect(stage, leaving) {
+        if (stage == Stage.Choose) picture.snapTo(1f)
         small.animateTo(if (stage == Stage.Choose) 1f else 0f, ZOOM)
-        if (leaving) onClosed()
+        if (stage != Stage.Choose && (stage == Stage.Edit || leaving) && host.isOverWallpaper) {
+            host.onFullSize(leaving)
+            picture.animateTo(0f, tween(UNCOVER))
+        }
+        if (leaving) host.onClosed()
     }
-    if (!ready) return
+    if (!host.isReady) return
 
-    val statusBar = with(density) {
-        activity.windowManager.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top.toDp()
-    }
+    val shown = host.lockWallpaper?.backdrop
+    val statusBar = host.statusBar
     val page = remember(shown) { BackdropState(shown) }
     val lock = remember(shown) { BackdropState(shown) }
-    val round = remember { activity.display?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: 0f }
+    val round = remember { view.display?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: 0f }
 
     CompositionLocalProvider(LocalBackdrop provides page) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).onPlaced { page.coordinates = it }) {
+        BoxWithConstraints(Modifier.fillMaxSize().then(if (host.isOverWallpaper) Modifier else Modifier.background(Color.Black)).onPlaced { page.coordinates = it }) {
             val w = maxWidth
             val h = maxHeight
             val sensor = with(density) {
-                system?.sensor?.let { DpRect(it.left.toDp(), it.top.toDp(), it.right.toDp(), it.bottom.toDp()) }
+                host.sensor?.let { DpRect(it.left.toDp(), it.top.toDp(), it.right.toDp(), it.bottom.toDp()) }
             }
             // The same as on the lock screen of a phone without a sensor under the display.
             val sensorPlace = sensor ?: DpRect(w / 2, h * .78f, w / 2, h * .78f)
@@ -271,7 +230,7 @@ internal fun EditorScreen(
             // Always there, but behind the lock screen: it comes into view as that gets smaller.
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (small.value == 0f) 0f else 1f }) {
                 shown?.let { Image(it.blurred(Material.Page), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
-                ChooseText(w, h, stage == Stage.Choose, { small.value }, ::leave)
+                ChooseText(w, h, stage == Stage.Choose, { small.value }, ::cancel)
             }
 
             // The two screens move as one, like seen from further away.
@@ -283,21 +242,22 @@ internal fun EditorScreen(
                 translationX = w.toPx() * LEFT * p
                 translationY = h.toPx() * TOP * p
             }) {
-                val home = wallpapers?.home ?: shown
+                val home = host.homeWallpaper ?: host.lockWallpaper
                 val homeLabel = stringResource(R.string.fundamental_editor_home)
-                Card({ small.value }, round, home, Modifier.offset(x = w * NEXT)
-                    .clickable(null, null, enabled = stage == Stage.Choose) { toast(activity, R.string.fundamental_editor_home_later) }
+                Card({ small.value }, round, home?.backdrop, Modifier.offset(x = w * NEXT)
+                    .clickable(null, null, enabled = stage == Stage.Choose) { message.show(homeLater) }
                     .semantics { contentDescription = homeLabel }) {
-                    home?.let { Image(it.wallpaper, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+                    (home?.picture ?: home?.backdrop?.blurred(Material.Page))?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
                     HomeSketch(1 / SCALE, Modifier.fillMaxSize().padding(10.dp / SCALE))
                 }
                 Card({ small.value }, round, shown) {
                     LockscreenPreview(
-                        state, shown, sensorPlace, statusBar,
+                        state, host.lockWallpaper, sensorPlace, statusBar,
                         // While a panel is open, the parts of the lock screen still react; the rest closes it.
                         Modifier.pointerInput(panel != null) { if (panel != null) detectTapGestures { close() } }
                             .then(if (stage == Stage.Edit) Modifier else Modifier.clearAndSetSemantics {}),
-                        charging = charging,
+                        pictureAlpha = { picture.value },
+                        charging = host.charging,
                         editing = if (stage != Stage.Edit) null else LockscreenEditing(
                             open = panel,
                             onOpen = { panel = it },
@@ -306,15 +266,15 @@ internal fun EditorScreen(
                         ),
                     )
                     if (sensor != null) {
-                        val ring by animateFloatAsState(if (stage == Stage.Edit) 0f else 1f)
-                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = ring }) { Fingerprint(sensor, shown, clockState) }
+                        val ring by animateFloatAsState(if (host.isSensorShown && stage != Stage.Edit) 1f else 0f)
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = ring }) { Fingerprint(sensor, shown, host.clock) }
                     }
                     if (stage == Stage.Edit && panel == null) EditTargets(
-                        LockscreenFrame(w, h, sensorPlace, statusBar, draft, state.clockHeights()), draft, clockState, { draft = it }, { panel = it })
+                        LockscreenFrame(w, h, sensorPlace, statusBar, draft, state.clockHeights()), draft, host.clock, { draft = it }, { panel = it })
                     AnimatedVisibility(stage == Stage.Edit && panel == null, enter = fadeIn(), exit = fadeOut()) {
                         CompositionLocalProvider(LocalBackdrop provides lock) {
                             Box(Modifier.fillMaxSize().onPlaced { lock.coordinates = it }) {
-                                EditBar(statusBar, ::leave, ::done, onWallpaper = { activity.awayFromLockscreen { pickWallpaper(activity) } })
+                                EditBar(statusBar, ::cancel, { save(::leave) }, onWallpaper = { away { if (!host.chooseWallpaper()) message.show(noPicker) } })
                             }
                         }
                     }
@@ -335,46 +295,47 @@ internal fun EditorScreen(
             Panel(panel, { titles[it].orEmpty() }, ::close,
                 bottom = { if (it == EditPart.Start || it == EditPart.End) 104.dp else 10.dp }, // leaves the buttons free
                 modal = false) {
-                val affordances = system?.affordances.orEmpty()
+                val affordances = host.corners?.affordances.orEmpty()
                 when (it) {
-                    EditPart.Clock -> ClockPanel(draft, clocks, clockState, shown) { draft = it }
-                    EditPart.Widgets -> WidgetPanel(draft, state, widgetHost.widgets.orEmpty(), h * .33f) { draft = it }
-                    EditPart.Start -> ButtonPanel(affordances, startButton) { start = it.id; close() }
-                    EditPart.End -> ButtonPanel(affordances, endButton) { end = it.id; close() }
+                    EditPart.Clock -> ClockPanel(draft, host.clocks, host.clock, shown) { draft = it }
+                    EditPart.Widgets -> WidgetPanel(draft, state, host.widgets.all.orEmpty(), h * .33f, host) { draft = it }
+                    EditPart.Start -> ButtonPanel(affordances, startNow, host, { i -> away { host.open(i) } }) { start = it.id; close() }
+                    EditPart.End -> ButtonPanel(affordances, endNow, host, { i -> away { host.open(i) } }) { end = it.id; close() }
                     EditPart.Wallpaper -> {} // the system's picker does that
                 }
             }
+            Message(message)
         }
     }
 }
 
-/** Runs [block] from every start of the activity to the next stop. */
-@Composable
-private fun WhileStarted(activity: ComponentActivity, block: suspend CoroutineScope.() -> Unit) =
-    LaunchedEffect(Unit) { activity.repeatOnLifecycle(Lifecycle.State.STARTED, block) }
+/** A line that goes away by itself. Not a toast: those are behind the lock screen. */
+@Stable
+private class MessageState {
+    var text by mutableStateOf("")
+        private set
+    /** Grows with each, so that the same one again stays longer. */
+    var count by mutableIntStateOf(0)
+        private set
+    var isShown by mutableStateOf(false)
 
-private fun readConfig(context: Context) =
-    LockscreenConfig.fromJson(Settings.Secure.getString(context.contentResolver, LockscreenContract.SETTING_CONFIG))
-
-/** [start] and [end] are ids of quick affordances; null leaves that corner as it is. SystemUI observes all of this. */
-private fun save(context: Context, config: LockscreenConfig, start: String?, end: String?): Boolean = try {
-    Settings.Secure.putString(context.contentResolver, LockscreenContract.SETTING_CONFIG, config.toJson()) &&
-        (start == null || writeAffordance(context, SLOT_START, start)) && (end == null || writeAffordance(context, SLOT_END, end))
-} catch (e: RuntimeException) { // no permission, or whatever SystemUI throws
-    Log.e(TAG, "not saved", e)
-    false
+    fun show(text: String) {
+        this.text = text
+        count++
+        isShown = true
+    }
 }
 
-private fun toast(c: Context, text: Int) = Toast.makeText(c, text, Toast.LENGTH_SHORT).show()
-
-private fun pickWallpaper(activity: ComponentActivity) {
-    val intent = Intent(Intent.ACTION_SET_WALLPAPER)
-    // The system's own; any other only if that is missing.
-    for (i in listOf(Intent(intent).setPackage("com.android.wallpaper"), intent)) try {
-        return activity.startActivity(i)
-    } catch (_: ActivityNotFoundException) {
+@Composable
+private fun BoxScope.Message(state: MessageState) {
+    LaunchedEffect(state.count) {
+        delay(MESSAGE_MILLIS)
+        state.isShown = false
     }
-    toast(activity, R.string.fundamental_editor_no_picker)
+    AnimatedVisibility(state.isShown, Modifier.align(Alignment.BottomCenter).padding(start = 32.dp, end = 32.dp, bottom = 96.dp), fadeIn(), fadeOut()) {
+        BasicText(state.text, Modifier.surface(PillShape, Material.Page).semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = 18.dp, vertical = 11.dp), textStyle(15f, 500, Color.White).copy(textAlign = TextAlign.Center))
+    }
 }
 
 /** The parts of the lock screen only react to touches. These lie over them for TalkBack and take none. */
@@ -433,6 +394,9 @@ private fun Card(small: () -> Float, round: Float, backdrop: Backdrop?, modifier
 }
 
 private val ZOOM = tween<Float>(400, easing = Standard)
+/** From the picture of the wallpaper to the real one, in milliseconds. */
+private const val UNCOVER = 250
+private const val MESSAGE_MILLIS = 2_500L
 
 // Where the cards end up, as parts of the display.
 private const val SCALE = .43f

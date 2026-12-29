@@ -15,49 +15,11 @@
      limitations under the License.
 -->
 <resources>
-    <string name="fundamental_editor_title">Edit lock screen</string>
-    <string name="fundamental_editor_cancel">Cancel</string>
-    <string name="fundamental_editor_done">Done</string>
-    <string name="fundamental_editor_wallpaper">Wallpaper</string>
-    <string name="fundamental_editor_lock">Lock screen</string>
-    <string name="fundamental_editor_home">Home screen</string>
-    <string name="fundamental_editor_home_later">The home screen still uses the settings of the system</string>
-    <string name="fundamental_editor_clock">Clock</string>
-    <string name="fundamental_editor_widgets">Widgets</string>
-    <string name="fundamental_editor_button_start">Bottom left button</string>
-    <string name="fundamental_editor_button_end">Bottom right button</string>
-    <string name="fundamental_editor_no_buttons">The buttons can\'t be changed on this phone</string>
-    <string name="fundamental_editor_add_widgets">Add widgets</string>
-    <string name="fundamental_editor_add_button">Add a shortcut</string>
-    <string name="fundamental_editor_remove">Remove</string>
-    <string name="fundamental_editor_apps">App shortcuts</string>
-    <string name="fundamental_editor_widget_add">Add a widget of %1$s?</string>
-    <string name="fundamental_editor_widget_about">%1$s supplies what is shown, and runs while the lock screen is lit to keep it up to date. You can remove the widget at any time.</string>
-    <string name="fundamental_editor_widget_public">Show while locked</string>
-    <string name="fundamental_editor_widget_confirm">Add</string>
-    <string name="fundamental_editor_not_saved">The lock screen couldn\'t be saved</string>
-    <string name="fundamental_editor_no_picker">There is no app to choose a wallpaper with</string>
-
-    <!-- In the order of the colours on the panel of the clock. -->
-    <string-array name="fundamental_editor_colors">
-        <item>From the wallpaper</item>
-        <item>White</item>
-        <item>Sky blue</item>
-        <item>Blue</item>
-        <item>Purple</item>
-        <item>Pink</item>
-        <item>Red</item>
-        <item>Orange</item>
-        <item>Yellow</item>
-        <item>Green</item>
-        <item>Mint</item>
-    </string-array>
-
     <!-- The line between the corner buttons, worded as SystemUI does. -->
-    <string name="fundamental_editor_charging_held"><xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="percent" example="80">%1$d</xliff:g>%% • Charging on hold to protect battery</string>
-    <string name="fundamental_editor_charged">Charged</string>
-    <string name="fundamental_editor_charging_wireless"><xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="percent" example="80">%1$d</xliff:g>%% • Charging wirelessly</string>
-    <string name="fundamental_editor_charging_fast"><xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="percent" example="80">%1$d</xliff:g>%% • Charging rapidly</string>
-    <string name="fundamental_editor_charging_slow"><xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="percent" example="80">%1$d</xliff:g>%% • Charging slowly</string>
-    <string name="fundamental_editor_charging"><xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="percent" example="80">%1$d</xliff:g>%% • Charging</string>
+    <string name="fundamental_charging_held"><xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="percent" example="80">%1$d</xliff:g>%% • Charging on hold to protect battery</string>
+    <string name="fundamental_charged">Charged</string>
+    <string name="fundamental_charging_wireless"><xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="percent" example="80">%1$d</xliff:g>%% • Charging wirelessly</string>
+    <string name="fundamental_charging_fast"><xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="percent" example="80">%1$d</xliff:g>%% • Charging rapidly</string>
+    <string name="fundamental_charging_slow"><xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="percent" example="80">%1$d</xliff:g>%% • Charging slowly</string>
+    <string name="fundamental_charging"><xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="percent" example="80">%1$d</xliff:g>%% • Charging</string>
 </resources>

@@ -26,6 +26,33 @@ license {
     license_text: ["LICENSE"],
 }
 
+// The editor itself. SystemUI shows it on the lock screen, the app on the unlocked phone.
+android_library {
+    name: "FundamentalLockscreenEditor",
+    visibility: [
+        ":__subpackages__",
+        "//frameworks/base/packages/SystemUI:__subpackages__",
+    ],
+    srcs: ["library/src/**/*.kt"],
+    resource_dirs: ["library/res"],
+    manifest: "library/AndroidManifest.xml",
+    // For the wallpaper of one of the two screens.
+    platform_apis: true,
+    static_libs: [
+        "FundamentalLockscreen",
+        "FundamentalLockscreenContract",
+        "FundamentalUi",
+        "androidx.activity_activity-compose",
+        "androidx.compose.animation_animation",
+        "androidx.compose.foundation_foundation",
+        "androidx.compose.runtime_runtime",
+        "androidx.compose.runtime_runtime-saveable",
+        "androidx.compose.ui_ui",
+        "kotlinx-coroutines-android",
+    ],
+    kotlincflags: ["-Xskip-metadata-version-check"],
+}
+
 android_app {
     name: "FundamentalThemePicker",
     srcs: ["src/**/*.kt"],
@@ -43,12 +70,10 @@ android_app {
     static_libs: [
         "FundamentalLockscreen",
         "FundamentalLockscreenContract",
+        "FundamentalLockscreenEditor",
         "FundamentalUi",
         "androidx.activity_activity-compose",
-        "androidx.compose.animation_animation",
-        "androidx.compose.foundation_foundation",
         "androidx.compose.runtime_runtime",
-        "androidx.compose.runtime_runtime-saveable",
         "androidx.compose.ui_ui",
         "androidx.lifecycle_lifecycle-runtime",
         "kotlinx-coroutines-android",

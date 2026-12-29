@@ -15,47 +15,11 @@
      limitations under the License.
 -->
 <resources>
-    <string name="fundamental_editor_title">编辑锁屏</string>
-    <string name="fundamental_editor_cancel">取消</string>
-    <string name="fundamental_editor_done">完成</string>
-    <string name="fundamental_editor_wallpaper">壁纸</string>
-    <string name="fundamental_editor_lock">锁屏</string>
-    <string name="fundamental_editor_home">主屏幕</string>
-    <string name="fundamental_editor_home_later">主屏幕先沿用系统的设置</string>
-    <string name="fundamental_editor_clock">时钟</string>
-    <string name="fundamental_editor_widgets">小组件</string>
-    <string name="fundamental_editor_button_start">左下角按钮</string>
-    <string name="fundamental_editor_button_end">右下角按钮</string>
-    <string name="fundamental_editor_no_buttons">这部手机不能更改按钮</string>
-    <string name="fundamental_editor_add_widgets">添加小组件</string>
-    <string name="fundamental_editor_add_button">添加快捷方式</string>
-    <string name="fundamental_editor_remove">移除</string>
-    <string name="fundamental_editor_apps">应用快捷方式</string>
-    <string name="fundamental_editor_widget_add">添加“%1$s”的小组件？</string>
-    <string name="fundamental_editor_widget_about">小组件的内容由“%1$s”提供。锁屏亮起时，该应用会运行以更新内容。你可以随时移除。</string>
-    <string name="fundamental_editor_widget_public">锁定时显示</string>
-    <string name="fundamental_editor_widget_confirm">添加</string>
-    <string name="fundamental_editor_not_saved">锁屏没有保存成功</string>
-    <string name="fundamental_editor_no_picker">没有可以选择壁纸的应用</string>
-
-    <string-array name="fundamental_editor_colors">
-        <item>跟随壁纸</item>
-        <item>白色</item>
-        <item>天蓝</item>
-        <item>蓝色</item>
-        <item>紫色</item>
-        <item>粉色</item>
-        <item>红色</item>
-        <item>橙色</item>
-        <item>黄色</item>
-        <item>绿色</item>
-        <item>薄荷</item>
-    </string-array>
-
-    <string name="fundamental_editor_charging_held">%1$d%% 为保护电池已暂停充电</string>
-    <string name="fundamental_editor_charged">已充满</string>
-    <string name="fundamental_editor_charging_wireless">%1$d%% 正在无线充电</string>
-    <string name="fundamental_editor_charging_fast">%1$d%% 正在快速充电</string>
-    <string name="fundamental_editor_charging_slow">%1$d%% 正在慢速充电</string>
-    <string name="fundamental_editor_charging">%1$d%% 正在充电</string>
+    <!-- The line between the corner buttons, worded as SystemUI does. -->
+    <string name="fundamental_charging_held">%1$d%% 为保护电池已暂停充电</string>
+    <string name="fundamental_charged">已充满</string>
+    <string name="fundamental_charging_wireless">%1$d%% 正在无线充电</string>
+    <string name="fundamental_charging_fast">%1$d%% 正在快速充电</string>
+    <string name="fundamental_charging_slow">%1$d%% 正在慢速充电</string>
+    <string name="fundamental_charging">%1$d%% 正在充电</string>
 </resources>

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package org.fundamentalos.themepicker.lockscreen
 
 import android.content.ComponentName
@@ -23,10 +22,6 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import android.os.RemoteException
 import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -37,33 +32,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.withContext
 import org.fundamentalos.lockscreen.LockscreenContract
 import org.fundamentalos.lockscreen.config.Widget
+import org.fundamentalos.lockscreen.editor.WidgetShelf
 import org.fundamentalos.lockscreen.widget.IWidgetHost
 import org.fundamentalos.lockscreen.widget.WidgetInfo
 import org.fundamentalos.widget.IWidgetCallback
 import org.fundamentalos.widget.WidgetContent
-import org.fundamentalos.widget.at
 
-/** The widgets of all apps, as SystemUI hands them out. Nothing is missing without it but those widgets. */
-internal class WidgetHost(private val context: Context) {
-    /** Everything the user can choose from; null: not known yet. */
-    var widgets by mutableStateOf<List<WidgetInfo>?>(null)
-        private set
-
-    /** By id. Kept while not connected. */
-    private val contents = mutableStateMapOf<String, List<WidgetContent>>()
-
-    /** What the widget shows at [time]. One that has not been asked shows what its app has declared for that. */
-    fun content(id: String, time: Long): WidgetContent? {
-        contents[id]?.let { return it.at(time) }
-        val info = widgets?.find { it.id == id } ?: return null
-        return info.preview?.let {
-            WidgetContent().apply {
-                layout = it
-                description = info.name
-            }
-        }
-    }
-
+/** Fills [shelf] with what SystemUI hands out. Nothing is missing without it but the widgets of apps. */
+internal class WidgetConnection(private val context: Context, private val shelf: WidgetShelf) {
     /** Stays connected until it is cancelled. */
     suspend fun run(onLockscreen: Flow<List<Widget>>) {
         // Null: lost. The system starts SystemUI again, but it is as easy to bind anew.
@@ -79,7 +55,7 @@ internal class WidgetHost(private val context: Context) {
         }
         val callback = object : IWidgetCallback.Stub() {
             override fun onContent(id: String, timeline: Array<WidgetContent>) {
-                contents[id] = timeline.toList()
+                shelf.put(id, timeline.toList())
             }
         }
         val intent = Intent().setClassName(LockscreenContract.WIDGET_HOST_PACKAGE, LockscreenContract.WIDGET_HOST_SERVICE)
@@ -90,10 +66,8 @@ internal class WidgetHost(private val context: Context) {
                 host = it
                 if (it == null) return@collectLatest
                 val all = ask(it) ?: return@collectLatest
-                widgets = all
-                val own = all.filter(WidgetInfo::isTrusted).map(WidgetInfo::id)
-                // The panel shows what each looks like now. But other apps only run once the user has added them.
-                onLockscreen.map { row -> (own + row.filterIsInstance<Widget.Provided>().map { w -> w.id }).distinct() }
+                shelf.all = all
+                onLockscreen.map(shelf::wanted)
                     .distinctUntilChanged()
                     .collect { ids -> observe(it, callback, ids) }
             }

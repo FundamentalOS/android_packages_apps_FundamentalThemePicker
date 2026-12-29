@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.fundamentalos.themepicker.lockscreen
+package org.fundamentalos.lockscreen.editor
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
@@ -75,7 +75,6 @@ import org.fundamentalos.lockscreen.layout.LockscreenFrame
 import org.fundamentalos.lockscreen.widget.WidgetView
 import org.fundamentalos.lockscreen.widget.place
 import org.fundamentalos.lockscreen.widget.width
-import org.fundamentalos.themepicker.R
 import org.fundamentalos.ui.component.RemoveBadge
 import org.fundamentalos.ui.foundation.continuous
 import org.fundamentalos.ui.foundation.textStyle

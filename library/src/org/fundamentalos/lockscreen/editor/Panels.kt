@@ -14,14 +14,12 @@
  * limitations under the License.
  */
 
-package org.fundamentalos.themepicker.lockscreen
+package org.fundamentalos.lockscreen.editor
 
 import android.app.AlertDialog
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
-import android.util.Log
 import android.widget.CheckBox
 import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedContent
@@ -95,9 +93,9 @@ import org.fundamentalos.lockscreen.clock.ClockStore
 import org.fundamentalos.lockscreen.clock.ClockView
 import org.fundamentalos.lockscreen.config.LockscreenConfig
 import org.fundamentalos.lockscreen.config.Widget
+import org.fundamentalos.lockscreen.widget.LocalAppContext
 import org.fundamentalos.lockscreen.widget.WidgetInfo
 import org.fundamentalos.lockscreen.widget.WidgetView
-import org.fundamentalos.themepicker.R
 import org.fundamentalos.ui.component.LocalPanelColors
 import org.fundamentalos.ui.component.PillButton
 import org.fundamentalos.ui.component.RoundButton
@@ -217,10 +215,11 @@ private fun apps(context: Context): List<AppEntry> {
 /** The widgets as they will look; a tap adds one. Our own come first, then those of other apps, then the shortcuts. */
 @Composable
 internal fun WidgetPanel(config: LockscreenConfig, state: LockscreenState, provided: List<WidgetInfo>, height: Dp,
-    onChange: (LockscreenConfig) -> Unit) {
+    host: EditorHost, onChange: (LockscreenConfig) -> Unit) {
     val context = LocalContext.current
+    val apps = LocalAppContext.current ?: context
     val free = LockscreenConfig.COLUMNS - config.widgets.sumOf(Widget::columns)
-    val apps by produceState(emptyList<AppEntry>()) { value = withContext(Dispatchers.IO) { apps(context) } }
+    val entries by produceState(emptyList<AppEntry>()) { value = withContext(Dispatchers.IO) { apps(apps) } }
     val own = provided.filter { it.isTrusted }
     val others = provided.filter { !it.isTrusted }.groupBy { it.packageName }
     val present = config.widgets.filterIsInstance<Widget.Provided>().map { it.packageName }.toSet()
@@ -262,12 +261,12 @@ internal fun WidgetPanel(config: LockscreenConfig, state: LockscreenState, provi
                         publicApps = if (isPublic) config.publicApps + name else config.publicApps - name))
                     // From now on the app runs whenever the lock screen is lit.
                     if (isPresent) add(name in config.publicApps)
-                    else introduce(context, w.app, asksPublic = widgets.any { it.asksPublic }, ::add)
+                    else introduce(context, host, w.app, asksPublic = widgets.any { it.asksPublic }, ::add)
                 }
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { Heading(stringResource(R.string.fundamental_editor_apps)) }
-        items(apps, key = { it.widget.component }) { Tile(it.widget, it.label, it.icon) }
+        items(entries, key = { it.widget.component }) { Tile(it.widget, it.label, it.icon) }
     }
 }
 
@@ -293,20 +292,21 @@ private fun PublicSwitch(isOn: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 /** Before the first widget of an app: what adding it means. */
-private fun introduce(context: Context, app: String, asksPublic: Boolean, onAdd: (isPublic: Boolean) -> Unit) {
-    val dialog = AlertDialog.Builder(context)
+private fun introduce(context: Context, host: EditorHost, app: String, asksPublic: Boolean, onAdd: (isPublic: Boolean) -> Unit) {
+    val dialog = AlertDialog.Builder(host.dialogContext ?: context, host.dialogTheme)
         .setTitle(context.getString(R.string.fundamental_editor_widget_add, app))
         .setMessage(context.getString(R.string.fundamental_editor_widget_about, app))
         .setNegativeButton(android.R.string.cancel, null)
-    val box = if (!asksPublic) null else CheckBox(context).apply { setText(R.string.fundamental_editor_widget_public) }
+    val box = if (!asksPublic) null else CheckBox(dialog.context).apply { setText(R.string.fundamental_editor_widget_public) }
     if (box != null) {
         val side = (20 * context.resources.displayMetrics.density).toInt()
-        dialog.setView(FrameLayout(context).apply {
+        dialog.setView(FrameLayout(dialog.context).apply {
             setPadding(side, side / 2, side, 0)
             addView(box)
         })
     }
-    dialog.setPositiveButton(R.string.fundamental_editor_widget_confirm) { _, _ -> onAdd(box?.isChecked == true) }.show()
+    dialog.setPositiveButton(R.string.fundamental_editor_widget_confirm) { _, _ -> onAdd(box?.isChecked == true) }
+    host.show(dialog.create())
 }
 
 private val WidgetInfo.packageName get() = id.substringBefore('/')
@@ -317,7 +317,8 @@ private val WidgetInfo.width get() = columns.coerceIn(1, 2)
 
 /** All that the system offers for the corners. The minus on the button itself leaves the corner empty. */
 @Composable
-internal fun ButtonPanel(affordances: List<Affordance>, now: CornerButton?, onPick: (CornerButton) -> Unit) {
+internal fun ButtonPanel(affordances: List<Affordance>, now: CornerButton?, host: EditorHost, onOpen: (Intent) -> Unit,
+    onPick: (CornerButton) -> Unit) {
     val colors = LocalPanelColors.current
     val context = LocalContext.current
     if (affordances.isEmpty()) return BasicText(stringResource(R.string.fundamental_editor_no_buttons),
@@ -329,7 +330,7 @@ internal fun ButtonPanel(affordances: List<Affordance>, now: CornerButton?, onPi
         for (a in affordances) {
             val b = a.button
             Column(Modifier.size(92.dp).graphicsLayer { alpha = if (a.enabled) 1f else .4f }
-                .pressable(if (a.enabled) 1.08f else 1f, label = b.label) { if (a.enabled) onPick(b) else explain(context, a) }
+                .pressable(if (a.enabled) 1.08f else 1f, label = b.label) { if (a.enabled) onPick(b) else explain(context, host, a, onOpen) }
                 .semantics { selected = b.id == now?.id }.panelTile(b.id == now?.id), Arrangement.Center, Alignment.CenterHorizontally) {
                 val glyph = b.glyph
                 // A copy, because the button on the lock screen is another colour.
@@ -349,19 +350,11 @@ internal fun ButtonPanel(affordances: List<Affordance>, now: CornerButton?, onPi
 }
 
 /** Why it cannot be used, in SystemUI's words, and the way to change that if there is one. */
-private fun explain(context: Context, a: Affordance) {
-    val dialog = AlertDialog.Builder(context).setTitle(a.title ?: a.button.label).setMessage(a.explanation)
+private fun explain(context: Context, host: EditorHost, a: Affordance, onOpen: (Intent) -> Unit) {
+    val dialog = AlertDialog.Builder(host.dialogContext ?: context, host.dialogTheme).setTitle(a.title ?: a.button.label).setMessage(a.explanation)
     if (a.action != null && a.actionText != null) {
         dialog.setNegativeButton(android.R.string.cancel, null)
-        dialog.setPositiveButton(a.actionText) { _, _ ->
-            try {
-                context.startActivity(a.action)
-            } catch (e: ActivityNotFoundException) {
-                Log.w(TAG, "nothing to set up ${a.button.id} with", e)
-            } catch (e: SecurityException) {
-                Log.w(TAG, "not allowed to set up ${a.button.id}", e)
-            }
-        }
+        dialog.setPositiveButton(a.actionText) { _, _ -> onOpen(a.action) }
     } else dialog.setPositiveButton(android.R.string.ok, null)
-    dialog.show()
+    host.show(dialog.create())
 }

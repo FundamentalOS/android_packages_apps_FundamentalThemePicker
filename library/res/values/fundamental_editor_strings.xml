@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 FundamentalOS
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources>
+    <string name="fundamental_editor_title">Edit lock screen</string>
+    <string name="fundamental_editor_cancel">Cancel</string>
+    <string name="fundamental_editor_done">Done</string>
+    <string name="fundamental_editor_wallpaper">Wallpaper</string>
+    <string name="fundamental_editor_lock">Lock screen</string>
+    <string name="fundamental_editor_home">Home screen</string>
+    <string name="fundamental_editor_home_later">The home screen still uses the settings of the system</string>
+    <string name="fundamental_editor_clock">Clock</string>
+    <string name="fundamental_editor_widgets">Widgets</string>
+    <string name="fundamental_editor_button_start">Bottom left button</string>
+    <string name="fundamental_editor_button_end">Bottom right button</string>
+    <string name="fundamental_editor_no_buttons">The buttons can\'t be changed on this phone</string>
+    <string name="fundamental_editor_add_widgets">Add widgets</string>
+    <string name="fundamental_editor_add_button">Add a shortcut</string>
+    <string name="fundamental_editor_remove">Remove</string>
+    <string name="fundamental_editor_apps">App shortcuts</string>
+    <string name="fundamental_editor_widget_add">Add a widget of %1$s?</string>
+    <string name="fundamental_editor_widget_about">%1$s supplies what is shown, and runs while the lock screen is lit to keep it up to date. You can remove the widget at any time.</string>
+    <string name="fundamental_editor_widget_public">Show while locked</string>
+    <string name="fundamental_editor_widget_confirm">Add</string>
+    <string name="fundamental_editor_not_saved">The lock screen couldn\'t be saved</string>
+    <string name="fundamental_editor_no_picker">There is no app to choose a wallpaper with</string>
+
+    <!-- In the order of the colours on the panel of the clock. -->
+    <string-array name="fundamental_editor_colors">
+        <item>From the wallpaper</item>
+        <item>White</item>
+        <item>Sky blue</item>
+        <item>Blue</item>
+        <item>Purple</item>
+        <item>Pink</item>
+        <item>Red</item>
+        <item>Orange</item>
+        <item>Yellow</item>
+        <item>Green</item>
+        <item>Mint</item>
+    </string-array>
+</resources>

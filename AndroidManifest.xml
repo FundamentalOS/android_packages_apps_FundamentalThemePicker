@@ -27,6 +27,8 @@
          Without either of these two its thumbnail is shown. -->
     <uses-permission android:name="android.permission.BIND_WALLPAPER" />
     <uses-permission android:name="android.permission.READ_FRAME_BUFFER" />
+    <!-- Back to the lock screen after a visit to the wallpaper picker. -->
+    <uses-permission android:name="android.permission.DEVICE_POWER" />
     <!-- Declared by the provider of the widgets. -->
     <uses-permission android:name="org.fundamentalos.permission.BIND_LOCKSCREEN_WIDGETS" />
 
@@ -53,14 +55,15 @@
         android:supportsRtl="true"
         android:theme="@style/Editor">
 
-        <!-- Anybody may start it: it takes nothing from the intent, gives nothing back, and changes nothing until the
-             user says so on an unlocked phone. -->
+        <!-- Anybody may start it: it only takes from the intent whom to tell that it is there, gives nothing back, and
+             changes nothing until the user says so on an unlocked phone. Over the lock screen it only stays on one. -->
         <activity
             android:name=".lockscreen.EditorActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale"
             android:exported="true"
             android:launchMode="singleTask"
-            android:screenOrientation="portrait">
+            android:screenOrientation="portrait"
+            android:showWhenLocked="true">
             <intent-filter>
                 <action android:name="org.fundamentalos.lockscreen.action.EDIT" />
                 <category android:name="android.intent.category.DEFAULT" />

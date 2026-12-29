@@ -16,11 +16,13 @@
 
 package org.fundamentalos.themepicker.lockscreen
 
+import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.app.WallpaperManager.FLAG_LOCK
 import android.app.WallpaperManager.FLAG_SYSTEM
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Handler
@@ -96,8 +98,16 @@ internal class WallpaperSource(private val activity: ComponentActivity) {
                 Log.w(TAG, "wallpaper", e)
                 null
             }
-            picture?.let { StillBackdrop.create(it, size.width(), size.height(), activity.resources.displayMetrics.density) }
+            picture?.let { StillBackdrop.create(it.darkened(systemDim(which)), size.width(), size.height(), activity.resources.displayMetrics.density) }
         }
+    }
+
+    /** The system makes every wallpaper that is neither dark nor bright a little darker, but not those of our own engine. */
+    private fun systemDim(which: Int): Float {
+        val hints = manager.getWallpaperColors(which)?.colorHints ?: return 0f
+        if (hints and (WallpaperColors.HINT_SUPPORTS_DARK_TEXT or WallpaperColors.HINT_SUPPORTS_DARK_THEME) != 0) return 0f
+        val id = activity.resources.getIdentifier("config_wallpaperDimAmount", "dimen", "android")
+        return if (id == 0) 0f else activity.resources.getFloat(id)
     }
 
     /**
@@ -108,6 +118,14 @@ internal class WallpaperSource(private val activity: ComponentActivity) {
         val w = (b.height * width / height.toFloat()).roundToInt().coerceAtLeast(1)
         return if (w >= b.width) b else Bitmap.createBitmap(b, if (rtl) b.width - w else 0, 0, w, b.height)
     }
+}
+
+private fun Bitmap.darkened(by: Float): Bitmap {
+    if (by <= 0f) return this
+    // The one of the system may be in the memory of the GPU, or in use elsewhere.
+    val copy = copy(Bitmap.Config.ARGB_8888, true) ?: return this
+    Canvas(copy).drawColor(Color.argb(by, 0f, 0f, 0f))
+    return copy
 }
 
 private fun Drawable.toBitmap(): Bitmap? {

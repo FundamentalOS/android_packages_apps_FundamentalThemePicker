@@ -123,13 +123,23 @@ import org.fundamentalos.ui.material.material
 
 internal const val TAG = "LockscreenEditor"
 
+/** How long SystemUI takes to show it, in milliseconds. */
+private const val FADE_IN = 150L
+
 /** Lock is how it opens and closes: the lock screen as it is, from edge to edge. */
 private enum class Stage { Lock, Choose, Edit }
 
 private val ConfigSaver = Saver<LockscreenConfig, String>({ it.toJson() }, { LockscreenConfig.fromJson(it) })
 
 @Composable
-internal fun EditorScreen(activity: ComponentActivity, /** The window is opaque from now on. */ onCovered: () -> Unit) {
+internal fun EditorScreen(
+    activity: EditorActivity,
+    /** The window is opaque from now on. */
+    onCovered: () -> Unit,
+    /** It turns back into the lock screen. */
+    onLeaving: () -> Unit,
+    onClosed: () -> Unit,
+) {
     // Everything saveable is what the user has done so far: it outlives the process, for example while the wallpaper
     // picker is open.
     var draft by rememberSaveable(stateSaver = ConfigSaver) { mutableStateOf(readConfig(activity)) }
@@ -184,7 +194,7 @@ internal fun EditorScreen(activity: ComponentActivity, /** The window is opaque 
             override val clocks = clocks
             override val clock get() = clockNow
             override val battery get() = battery
-            override val lock = LockState.Locked
+            override val lock get() = if (activity.isOverLockscreen) LockState.Unlocked else LockState.Locked
             override val start get() = startNow
             override val end get() = endNow
             override val ticker = null
@@ -197,6 +207,7 @@ internal fun EditorScreen(activity: ComponentActivity, /** The window is opaque 
     fun close() { panel = null }
     fun leave() {
         close()
+        if (!leaving) onLeaving()
         leaving = true
         stage = Stage.Lock
     }
@@ -220,6 +231,8 @@ internal fun EditorScreen(activity: ComponentActivity, /** The window is opaque 
         if (!ready) return@LaunchedEffect
         withFrameNanos {}
         onCovered()
+        // The lock screen is still in front of it for a moment.
+        if (activity.isOverLockscreen) delay(FADE_IN)
         if (stage == Stage.Lock && !leaving) stage = Stage.Choose
     }
 
@@ -227,7 +240,7 @@ internal fun EditorScreen(activity: ComponentActivity, /** The window is opaque 
     val small = remember { Animatable(if (stage == Stage.Choose) 1f else 0f) }
     LaunchedEffect(stage, leaving) {
         small.animateTo(if (stage == Stage.Choose) 1f else 0f, ZOOM)
-        if (leaving) activity.finish()
+        if (leaving) onClosed()
     }
     if (!ready) return
 
@@ -293,7 +306,7 @@ internal fun EditorScreen(activity: ComponentActivity, /** The window is opaque 
                     AnimatedVisibility(stage == Stage.Edit && panel == null, enter = fadeIn(), exit = fadeOut()) {
                         CompositionLocalProvider(LocalBackdrop provides lock) {
                             Box(Modifier.fillMaxSize().onPlaced { lock.coordinates = it }) {
-                                EditBar(statusBar, ::leave, ::done, onWallpaper = { pickWallpaper(activity) })
+                                EditBar(statusBar, ::leave, ::done, onWallpaper = { activity.awayFromLockscreen { pickWallpaper(activity) } })
                             }
                         }
                     }

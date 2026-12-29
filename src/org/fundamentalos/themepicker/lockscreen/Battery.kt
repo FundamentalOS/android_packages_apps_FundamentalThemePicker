@@ -24,13 +24,13 @@ import android.os.BatteryManager
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import org.fundamentalos.lockscreen.BatteryInfo
 import org.fundamentalos.themepicker.R
 
-internal fun batteryFlow(context: Context): Flow<BatteryInfo> = callbackFlow {
+/** The line between the shortcuts; null while not charging. */
+internal fun chargingFlow(context: Context): Flow<String?> = callbackFlow {
     val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            trySend(batteryInfo(context, i))
+            trySend(chargingText(context, i))
         }
     }
     context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), Context.RECEIVER_NOT_EXPORTED)
@@ -38,7 +38,7 @@ internal fun batteryFlow(context: Context): Flow<BatteryInfo> = callbackFlow {
 }
 
 /** Follows SettingsLib's BatteryStatus and SystemUI's KeyguardIndicationController, which word it on the lock screen. */
-private fun batteryInfo(context: Context, i: Intent): BatteryInfo {
+private fun chargingText(context: Context, i: Intent): String? {
     val percent = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
     val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
     val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, 0)
@@ -56,5 +56,5 @@ private fun batteryInfo(context: Context, i: Intent): BatteryInfo {
         watts > 0 && watts < 5 -> R.string.fundamental_editor_charging_slow
         else -> R.string.fundamental_editor_charging
     }
-    return BatteryInfo(percent, charging, text?.let { context.getString(it, percent) })
+    return text?.let { context.getString(it, percent) }
 }

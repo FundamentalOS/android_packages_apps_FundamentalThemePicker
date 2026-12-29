@@ -29,11 +29,11 @@
     <uses-permission android:name="android.permission.READ_FRAME_BUFFER" />
     <!-- Back to the lock screen after a visit to the wallpaper picker. -->
     <uses-permission android:name="android.permission.DEVICE_POWER" />
-    <!-- Declared by the provider of the widgets. -->
+    <!-- Asks SystemUI for the widgets; that also declares the permission. -->
     <uses-permission android:name="org.fundamentalos.permission.BIND_LOCKSCREEN_WIDGETS" />
 
     <queries>
-        <package android:name="org.fundamentalos.intelligence" />
+        <package android:name="com.android.systemui" />
         <provider android:authorities="com.android.systemui.customization" />
         <!-- The clocks. -->
         <intent>

@@ -22,6 +22,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.util.Log
+import android.widget.CheckBox
+import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -74,6 +76,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -210,19 +214,22 @@ private fun apps(context: Context): List<AppEntry> {
         .sortedWith(compareBy(Collator.getInstance()) { it.label })
 }
 
-/** The widgets as they will look; a tap adds one. */
+/** The widgets as they will look; a tap adds one. Our own come first, then those of other apps, then the shortcuts. */
 @Composable
 internal fun WidgetPanel(config: LockscreenConfig, state: LockscreenState, provided: List<WidgetInfo>, height: Dp,
     onChange: (LockscreenConfig) -> Unit) {
-    val colors = LocalPanelColors.current
     val context = LocalContext.current
     val free = LockscreenConfig.COLUMNS - config.widgets.sumOf(Widget::columns)
     val apps by produceState(emptyList<AppEntry>()) { value = withContext(Dispatchers.IO) { apps(context) } }
+    val own = provided.filter { it.isTrusted }
+    val others = provided.filter { !it.isTrusted }.groupBy { it.packageName }
+    val present = config.widgets.filterIsInstance<Widget.Provided>().map { it.packageName }.toSet()
 
-    @Composable fun Tile(w: Widget, label: String, icon: Drawable? = null) {
+    @Composable fun Tile(w: Widget, label: String, icon: Drawable? = null,
+        onAdd: () -> Unit = { onChange(config.copy(widgets = config.widgets + w)) }) {
         val can = w !in config.widgets && w.columns <= free
         Column(Modifier.graphicsLayer { alpha = if (can) 1f else .4f }
-            .pressable(if (can) 1.08f else 1f, label = label) { if (can) onChange(config.copy(widgets = config.widgets + w)) }
+            .pressable(if (can) 1.08f else 1f, label = label) { if (can) onAdd() }
             .semantics { if (!can) disabled() },
             horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().height(84.dp).panelTile().silent(), Alignment.Center) {
@@ -232,20 +239,78 @@ internal fun WidgetPanel(config: LockscreenConfig, state: LockscreenState, provi
                     drawIntoCanvas { icon.draw(it.nativeCanvas) }
                 }
             }
-            BasicText(label, Modifier.padding(top = 5.dp).silent(), textStyle(12f, color = colors.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(label, Modifier.padding(top = 5.dp).silent(), textStyle(12f, color = LocalPanelColors.current.ink), maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
         }
     }
 
     LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().height(height), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 22.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(provided, span = { GridItemSpan(it.width) }) { Tile(Widget.Provided(it.id, it.width), it.name) }
-        item(span = { GridItemSpan(1) }) { Tile(Widget.Battery, stringResource(R.string.fundamental_editor_battery)) }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            BasicText(stringResource(R.string.fundamental_editor_apps), Modifier.padding(top = 6.dp), textStyle(14f, 600, colors.ink))
+        items(own, span = { GridItemSpan(it.width) }) { Tile(it.widget, it.name) }
+        for ((name, widgets) in others) {
+            val isPresent = name in present
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Heading(widgets.first().app) {
+                    if (isPresent && widgets.any { it.asksPublic }) PublicSwitch(name in config.publicApps) { on ->
+                        onChange(config.copy(publicApps = if (on) config.publicApps + name else config.publicApps - name))
+                    }
+                }
+            }
+            items(widgets, span = { GridItemSpan(it.width) }) { w ->
+                Tile(w.widget, w.name) {
+                    fun add(isPublic: Boolean) = onChange(config.copy(widgets = config.widgets + w.widget,
+                        publicApps = if (isPublic) config.publicApps + name else config.publicApps - name))
+                    // From now on the app runs whenever the lock screen is lit.
+                    if (isPresent) add(name in config.publicApps)
+                    else introduce(context, w.app, asksPublic = widgets.any { it.asksPublic }, ::add)
+                }
+            }
         }
+        item(span = { GridItemSpan(maxLineSpan) }) { Heading(stringResource(R.string.fundamental_editor_apps)) }
         items(apps, key = { it.widget.component }) { Tile(it.widget, it.label, it.icon) }
     }
 }
+
+@Composable
+private fun Heading(text: String, end: @Composable () -> Unit = {}) =
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        BasicText(text, Modifier.weight(1f, fill = false), textStyle(14f, 600, LocalPanelColors.current.ink), maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+        end()
+    }
+
+/** Whether the widgets of an app may show something while the phone is locked. */
+@Composable
+private fun PublicSwitch(isOn: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = LocalPanelColors.current
+    val label = stringResource(R.string.fundamental_editor_widget_public)
+    Row(Modifier.padding(start = 12.dp).pressable(1.05f, label = label) { onChange(!isOn) }
+        .semantics { toggleableState = ToggleableState(isOn) }
+        .panelTile(isOn).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(label, Modifier.silent(), textStyle(12f, 500, colors.ink), maxLines = 1)
+        if (isOn) GlyphIcon(Glyph.Check, Modifier.padding(start = 5.dp).size(12.dp), colors.ink)
+    }
+}
+
+/** Before the first widget of an app: what adding it means. */
+private fun introduce(context: Context, app: String, asksPublic: Boolean, onAdd: (isPublic: Boolean) -> Unit) {
+    val dialog = AlertDialog.Builder(context)
+        .setTitle(context.getString(R.string.fundamental_editor_widget_add, app))
+        .setMessage(context.getString(R.string.fundamental_editor_widget_about, app))
+        .setNegativeButton(android.R.string.cancel, null)
+    val box = if (!asksPublic) null else CheckBox(context).apply { setText(R.string.fundamental_editor_widget_public) }
+    if (box != null) {
+        val side = (20 * context.resources.displayMetrics.density).toInt()
+        dialog.setView(FrameLayout(context).apply {
+            setPadding(side, side / 2, side, 0)
+            addView(box)
+        })
+    }
+    dialog.setPositiveButton(R.string.fundamental_editor_widget_confirm) { _, _ -> onAdd(box?.isChecked == true) }.show()
+}
+
+private val WidgetInfo.packageName get() = id.substringBefore('/')
+private val WidgetInfo.widget get() = Widget.Provided(id, width)
 
 /** As LockscreenConfig reads it back. */
 private val WidgetInfo.width get() = columns.coerceIn(1, 2)

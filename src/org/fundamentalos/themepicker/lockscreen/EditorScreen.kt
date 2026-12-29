@@ -60,6 +60,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +90,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,13 +98,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.fundamentalos.lockscreen.BatteryInfo
 import org.fundamentalos.lockscreen.LockscreenContract
 import org.fundamentalos.lockscreen.LockscreenState
 import org.fundamentalos.lockscreen.clock.ClockState
 import org.fundamentalos.lockscreen.clock.ClockStore
 import org.fundamentalos.lockscreen.clockHeights
 import org.fundamentalos.lockscreen.config.LockscreenConfig
+import org.fundamentalos.lockscreen.config.Widget
 import org.fundamentalos.lockscreen.layout.LockscreenFrame
 import org.fundamentalos.lockscreen.part.LockState
 import org.fundamentalos.lockscreen.part.SensorRing
@@ -161,8 +163,14 @@ internal fun EditorScreen(
     var system by remember { mutableStateOf<SystemUi?>(null) }
     WhileStarted(activity) { system = withContext(Dispatchers.IO) { readSystemUi(activity) } }
 
-    val provider = remember { WidgetProvider(activity.applicationContext) }
-    WhileStarted(activity) { provider.run() }
+    val widgetHost = remember { WidgetHost(activity.applicationContext) }
+    WhileStarted(activity) { widgetHost.run(snapshotFlow { draft.widgets }) }
+    // Those of an app that is gone would keep their place forever.
+    LaunchedEffect(widgetHost.widgets) {
+        val known = widgetHost.widgets?.map { it.id }.orEmpty()
+        if (known.isNotEmpty() && draft.widgets.any { it is Widget.Provided && it.id !in known })
+            draft = draft.copy(widgets = draft.widgets.filter { it !is Widget.Provided || it.id in known })
+    }
 
     val time = remember { mutableStateOf(LocalDateTime.now()) }
     var is24Hour by remember { mutableStateOf(DateFormat.is24HourFormat(activity)) }
@@ -175,8 +183,8 @@ internal fun EditorScreen(
     }
     val minute = remember { derivedStateOf { time.value.withSecond(0).withNano(0) } }
     val clockState = remember(is24Hour) { ClockState({ time.value }, { minute.value }, is24Hour) }
-    var battery by remember { mutableStateOf(BatteryInfo(0, false)) }
-    WhileStarted(activity) { batteryFlow(activity).collect { battery = it } }
+    var charging by remember { mutableStateOf<String?>(null) }
+    WhileStarted(activity) { chargingFlow(activity).collect { charging = it } }
 
     // One that cannot be used is not on the lock screen either.
     fun button(id: String?) = system?.affordances?.find { it.button.id == id && it.enabled }?.button
@@ -193,12 +201,11 @@ internal fun EditorScreen(
             override val config get() = draft
             override val clocks = clocks
             override val clock get() = clockNow
-            override val battery get() = battery
             override val lock get() = if (activity.isOverLockscreen) LockState.Unlocked else LockState.Locked
             override val start get() = startNow
             override val end get() = endNow
             override val ticker = null
-            override fun content(id: String) = provider.contents[id]
+            override fun content(id: String) = widgetHost.content(id, minute.value.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
         }
     }
 
@@ -290,6 +297,7 @@ internal fun EditorScreen(
                         // While a panel is open, the parts of the lock screen still react; the rest closes it.
                         Modifier.pointerInput(panel != null) { if (panel != null) detectTapGestures { close() } }
                             .then(if (stage == Stage.Edit) Modifier else Modifier.clearAndSetSemantics {}),
+                        charging = charging,
                         editing = if (stage != Stage.Edit) null else LockscreenEditing(
                             open = panel,
                             onOpen = { panel = it },
@@ -330,7 +338,7 @@ internal fun EditorScreen(
                 val affordances = system?.affordances.orEmpty()
                 when (it) {
                     EditPart.Clock -> ClockPanel(draft, clocks, clockState, shown) { draft = it }
-                    EditPart.Widgets -> WidgetPanel(draft, state, provider.widgets, h * .33f) { draft = it }
+                    EditPart.Widgets -> WidgetPanel(draft, state, widgetHost.widgets.orEmpty(), h * .33f) { draft = it }
                     EditPart.Start -> ButtonPanel(affordances, startButton) { start = it.id; close() }
                     EditPart.End -> ButtonPanel(affordances, endButton) { end = it.id; close() }
                     EditPart.Wallpaper -> {} // the system's picker does that

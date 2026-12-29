@@ -30,8 +30,11 @@
     <string name="fundamental_editor_add_widgets">添加小组件</string>
     <string name="fundamental_editor_add_button">添加快捷方式</string>
     <string name="fundamental_editor_remove">移除</string>
-    <string name="fundamental_editor_battery">电量</string>
     <string name="fundamental_editor_apps">应用快捷方式</string>
+    <string name="fundamental_editor_widget_add">添加“%1$s”的小组件？</string>
+    <string name="fundamental_editor_widget_about">小组件的内容由“%1$s”提供。锁屏亮起时，该应用会运行以更新内容。你可以随时移除。</string>
+    <string name="fundamental_editor_widget_public">锁定时显示</string>
+    <string name="fundamental_editor_widget_confirm">添加</string>
     <string name="fundamental_editor_not_saved">锁屏没有保存成功</string>
     <string name="fundamental_editor_no_picker">没有可以选择壁纸的应用</string>
 

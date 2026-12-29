@@ -67,6 +67,8 @@ internal fun LockscreenPreview(
     statusBar: Dp,
     modifier: Modifier = Modifier,
     editing: LockscreenEditing? = null,
+    /** The line about charging, as the system words it. */
+    charging: String? = null,
 ) {
     val lit = rememberBackdropState(backdrop, state, dozeWallpaper = false)
     BoxWithConstraints(modifier.fillMaxSize().onPlaced { lit.coordinates = it }.background(Color.Black)) {
@@ -86,7 +88,7 @@ internal fun LockscreenPreview(
                 EditableClock(f, state, editing)
                 EditableWidgets(f, state, editing)
                 EditableButtons(f, state, editing)
-                ChargingText(f, state.battery.status.takeIf { editing == null })
+                ChargingText(f, charging.takeIf { editing == null })
             }
         }
     }

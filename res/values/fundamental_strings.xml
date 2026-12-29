@@ -30,8 +30,11 @@
     <string name="fundamental_editor_add_widgets">Add widgets</string>
     <string name="fundamental_editor_add_button">Add a shortcut</string>
     <string name="fundamental_editor_remove">Remove</string>
-    <string name="fundamental_editor_battery">Battery</string>
     <string name="fundamental_editor_apps">App shortcuts</string>
+    <string name="fundamental_editor_widget_add">Add a widget of %1$s?</string>
+    <string name="fundamental_editor_widget_about">%1$s supplies what is shown, and runs while the lock screen is lit to keep it up to date. You can remove the widget at any time.</string>
+    <string name="fundamental_editor_widget_public">Show while locked</string>
+    <string name="fundamental_editor_widget_confirm">Add</string>
     <string name="fundamental_editor_not_saved">The lock screen couldn\'t be saved</string>
     <string name="fundamental_editor_no_picker">There is no app to choose a wallpaper with</string>
 

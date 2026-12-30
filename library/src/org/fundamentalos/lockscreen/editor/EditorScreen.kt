@@ -130,11 +130,14 @@ fun EditorScreen(host: EditorHost) {
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(host) { host.run(snapshotFlow { draft.widgets }) }
-    // Those of an app that is gone would keep their place forever.
+    // Those of an app that is gone would keep their place forever. If it comes back, it has to ask again.
     LaunchedEffect(host.widgets.all) {
-        val known = host.widgets.all?.map { it.id }.orEmpty()
-        if (known.isNotEmpty() && draft.widgets.any { it is Widget.Provided && it.id !in known })
-            draft = draft.copy(widgets = draft.widgets.filter { it !is Widget.Provided || it.id in known })
+        val known = host.widgets.all?.map { it.id }?.toSet().orEmpty()
+        val apps = known.map { it.substringBefore('/') }.toSet()
+        if (known.isNotEmpty()) draft = draft.copy(
+            widgets = draft.widgets.filter { it !is Widget.Provided || it.id in known },
+            publicApps = draft.publicApps intersect apps,
+        )
     }
 
     // One that cannot be used is not on the lock screen either.

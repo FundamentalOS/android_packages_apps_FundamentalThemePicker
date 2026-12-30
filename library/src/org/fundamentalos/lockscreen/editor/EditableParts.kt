@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,7 +126,8 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
     AnimatedVisibility(f.stretches && clockShown,
         Modifier.align(Alignment.TopEnd).offset(y = f.clockTop + height + 10.dp - 44.dp), fadeIn(), fadeOut()) {
         Box(
-            Modifier.size(54.dp, 46.dp)
+            // It is at the edge, where a drag would otherwise be the back gesture.
+            Modifier.size(54.dp, 46.dp).systemGestureExclusion()
                 .pointerInput(config.clock, lowest) {
                     var h = 0f
                     var place = WidgetPlace.Bottom

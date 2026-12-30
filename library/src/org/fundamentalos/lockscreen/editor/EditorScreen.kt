@@ -190,7 +190,8 @@ fun EditorScreen(host: EditorHost) {
     }
     /** Opening another app from the lock screen ends the editor, so nothing may be lost. */
     fun away(open: () -> Unit) = if (host.isOverWallpaper) save(open) else open()
-    BackHandler(!leaving) { if (panel != null) close() else cancel() }
+    // Also on the way out, where it does nothing: it must not reach what is behind the editor.
+    BackHandler { if (panel != null) close() else cancel() }
 
     LaunchedEffect(host.isReady) {
         if (!host.isReady) return@LaunchedEffect

@@ -257,6 +257,7 @@ fun EditorScreen(host: EditorHost) {
                         Modifier.pointerInput(panel != null) { if (panel != null) detectTapGestures { close() } }
                             .then(if (stage == Stage.Edit) Modifier else Modifier.clearAndSetSemantics {}),
                         pictureAlpha = { picture.value },
+                        dim = host.dim,
                         charging = host.charging,
                         editing = if (stage != Stage.Edit) null else LockscreenEditing(
                             open = panel,

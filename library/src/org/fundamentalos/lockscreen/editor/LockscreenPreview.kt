@@ -33,9 +33,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
@@ -70,16 +72,19 @@ internal fun LockscreenPreview(
     editing: LockscreenEditing? = null,
     /** Of the picture of the wallpaper, with black behind it: the real one may be behind this. */
     pictureAlpha: () -> Float = { 1f },
+    /** See [EditorHost.dim]. */
+    dim: Float = 0f,
     /** The line about charging, as the system words it. */
     charging: String? = null,
 ) {
     val backdrop = wallpaper?.backdrop
     val lit = rememberBackdropState(backdrop, state, dozeWallpaper = false)
+    val dimmed = remember(dim) { ColorFilter.lighting(Color(1 - dim, 1 - dim, 1 - dim), Color.Black) }
     BoxWithConstraints(modifier.fillMaxSize().onPlaced { lit.coordinates = it }) {
         // A new wallpaper lies under the old one, which fades out.
         AnimatedContent(wallpaper?.picture ?: backdrop?.blurred(Material.Page), Modifier.fillMaxSize().graphicsLayer { alpha = pictureAlpha() }.background(Color.Black),
             { ContentTransform(EnterTransition.None, fadeOut(tween(300)), -1f, null) }) {
-            if (it != null) Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            if (it != null) Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, colorFilter = dimmed)
         }
         if (backdrop != null) Box(Modifier.fillMaxSize().topShade(backdrop) { 1f })
 

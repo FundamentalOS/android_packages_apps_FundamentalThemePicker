@@ -63,6 +63,8 @@ internal class ActivityEditorHost(private val activity: ComponentActivity) : Edi
     override val isOverWallpaper get() = false
     override val lockWallpaper get() = wallpapers.wallpapers?.lock
     override val homeWallpaper get() = wallpapers.wallpapers?.home
+    /** As in ScrimController of SystemUI. */
+    override val dim get() = .2f
     override val clocks = ClockStore(activity.applicationContext)
     override val clock get() = if (is24Hour) clock24 else clock12
     override val lock get() = LockState.Locked

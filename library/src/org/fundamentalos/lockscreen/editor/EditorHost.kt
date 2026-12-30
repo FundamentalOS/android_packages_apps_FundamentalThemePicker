@@ -81,6 +81,8 @@ interface EditorHost {
     val lockWallpaper: Wallpaper?
     /** Null: the same. */
     val homeWallpaper: Wallpaper?
+    /** How much black the lock screen lays over its wallpaper, so that everything can be read. 0: none. */
+    val dim: Float
 
     val clocks: ClockStore
     val clock: ClockState

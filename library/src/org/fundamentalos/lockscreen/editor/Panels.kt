@@ -97,6 +97,7 @@ import org.fundamentalos.lockscreen.widget.LocalAppContext
 import org.fundamentalos.lockscreen.widget.WidgetInfo
 import org.fundamentalos.lockscreen.widget.WidgetView
 import org.fundamentalos.ui.component.LocalPanelColors
+import org.fundamentalos.ui.component.PANEL_PADDING
 import org.fundamentalos.ui.component.PillButton
 import org.fundamentalos.ui.component.RoundButton
 import org.fundamentalos.ui.component.WeightSlider
@@ -243,7 +244,7 @@ internal fun WidgetPanel(config: LockscreenConfig, state: LockscreenState, provi
         }
     }
 
-    LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().height(height), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 22.dp),
+    LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().height(height), contentPadding = PaddingValues(start = PANEL_PADDING, end = PANEL_PADDING, bottom = PANEL_PADDING),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(own, span = { GridItemSpan(it.width) }) { Tile(it.widget, it.name) }
         for ((name, widgets) in others) {
@@ -326,7 +327,7 @@ internal fun ButtonPanel(affordances: List<Affordance>, now: CornerButton?, host
     // The one in use is in view from the start, with a part of the one before it.
     val before = (affordances.indexOfFirst { it.button.id == now?.id } - 1).coerceAtLeast(0)
     val scroll = rememberScrollState(with(LocalDensity.current) { (102.dp * before).roundToPx() })
-    Row(Modifier.horizontalScroll(scroll).padding(start = 18.dp, end = 18.dp, bottom = 22.dp), Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.horizontalScroll(scroll).padding(start = PANEL_PADDING, end = PANEL_PADDING, bottom = PANEL_PADDING), Arrangement.spacedBy(10.dp)) {
         for (a in affordances) {
             val b = a.button
             Column(Modifier.size(92.dp).graphicsLayer { alpha = if (a.enabled) 1f else .4f }

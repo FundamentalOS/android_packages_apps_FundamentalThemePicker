@@ -57,12 +57,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
@@ -79,6 +78,7 @@ import org.fundamentalos.lockscreen.widget.place
 import org.fundamentalos.lockscreen.widget.width
 import org.fundamentalos.ui.component.RemoveBadge
 import org.fundamentalos.ui.foundation.continuous
+import org.fundamentalos.ui.foundation.inset
 import org.fundamentalos.ui.foundation.textStyle
 import org.fundamentalos.ui.icon.Glyph
 import org.fundamentalos.ui.icon.GlyphIcon
@@ -143,8 +143,9 @@ internal fun BoxScope.EditableWidgets(f: LockscreenFrame, state: LockscreenState
         Alignment.Center,
     ) {
         val open = editing?.open == EditPart.Widgets
-        Outline(Modifier.requiredSize(f.width - 20.dp, f.rowHeight + 20.dp), open || editing != null && editing.open == null,
-            if (open) 2.2.dp else 1.2.dp)
+        // As wide as the outline of the clock, and below it.
+        Outline(Modifier.requiredSize(f.width - (f.side - OUTSIDE) * 2, f.rowHeight + (f.gap - OUTSIDE - BETWEEN) * 2),
+            outlineStage(open || editing != null && editing.open == null, open), DpSize(0.dp, 4.dp))
         if (config.widgets.isEmpty()) Row(Modifier.material(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             GlyphIcon(Glyph.Plus, Modifier.size(20.dp).border(1.5.dp, Color.White, CircleShape), stroke = 2.2f)
             BasicText(stringResource(R.string.fundamental_editor_add_widgets), style = textStyle(16f, 600))
@@ -154,6 +155,12 @@ internal fun BoxScope.EditableWidgets(f: LockscreenFrame, state: LockscreenState
             if (open) { to -> edit?.onChange(current.copy(widgets = to)) } else null)
     }
 }
+
+/** The tiles are parallel to the outline of the open row, 9 dp inside of its outer edge. */
+private val TILE = continuous(CORNER).inset(9.dp - OPEN_LINE / 2)
+/** How far a tile reaches beyond its widget. */
+private val TILE_X = 13.dp
+private val TILE_Y = 8.dp
 
 /** As [WidgetRow], but the widgets can be moved and removed. */
 @Composable
@@ -196,14 +203,10 @@ private fun EditableWidgetRow(widgets: List<Widget>, room: Dp, state: Lockscreen
                         }
                     }
                 }), Alignment.Center) {
-                if (onRemove != null) Box(Modifier.matchParentSize().layout { m, c ->
-                    val more = 8.dp.roundToPx()
-                    val p = m.measure(Constraints.fixed(c.maxWidth + 2 * more, c.maxHeight + 2 * more))
-                    layout(c.maxWidth, c.maxHeight) { p.place(-more, -more) }
-                }.surface(continuous(18.dp), Material.SurfaceDim))
+                if (onRemove != null) Box(Modifier.matchParentSize().surface(TILE, Material.SurfaceDim, DpSize(TILE_X, TILE_Y)))
                 WidgetView(w, state, order.alignment(w))
-                // Out of the way while anything is dragged.
-                if (onRemove != null) AnimatedVisibility(held == null, Modifier.align(Alignment.TopStart).offset((-28).dp, (-28).dp),
+                // On the corner of the tile. Out of the way while anything is dragged.
+                if (onRemove != null) AnimatedVisibility(held == null, Modifier.align(Alignment.TopStart).offset(-TILE_X - 15.dp, -TILE_Y - 15.dp),
                     fadeIn(tween(150)), fadeOut(tween(100))) { RemoveBadge(stringResource(R.string.fundamental_editor_remove)) { onRemove(w) } }
             }
         }

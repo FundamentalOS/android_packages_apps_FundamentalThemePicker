@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -57,8 +59,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import java.util.Locale
 import org.fundamentalos.lockscreen.LockscreenState
 import org.fundamentalos.lockscreen.clock.Clock
@@ -100,9 +104,12 @@ internal fun BoxScope.EditableDate(f: LockscreenFrame, state: LockscreenState, e
     val edit by rememberUpdatedState(editing)
     DatePart(f, state)
     if (lunarDate(state.clock.minute().toLocalDate(), Locale.getDefault()) == null) return
-    Box(Modifier.align(Alignment.TopCenter).offset(y = f.dateBaseline - 30.dp).padding(horizontal = 10.dp).fillMaxWidth().height(44.dp)
+    // Around the middle of the text, down to the outline of the clock.
+    val middle = f.dateBaseline - 8.4.dp
+    val half = f.clockTop - OUTSIDE - BETWEEN - middle
+    Box(Modifier.align(Alignment.TopCenter).offset(y = middle - half).padding(horizontal = f.side - OUTSIDE).fillMaxWidth().height(half * 2)
         .then(if (editing == null) Modifier else Modifier.tap { edit?.onChange(current.copy(lunar = !current.lunar)) })) {
-        Outline(Modifier.fillMaxSize(), editing != null && editing.open == null)
+        Outline(Modifier.fillMaxSize(), outlineStage(editing != null && editing.open == null))
     }
 }
 
@@ -121,10 +128,11 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
     if (editing != null) Box(Modifier.align(Alignment.TopCenter).offset(y = f.clockTop).padding(horizontal = f.side).fillMaxWidth()
         .height(height).tap { edit?.onOpen(EditPart.Clock) })
     val clockShown = editing != null && (editing.open == null || editing.open == EditPart.Clock)
-    Outline(Modifier.align(Alignment.TopCenter).offset(y = f.clockTop - 10.dp).padding(horizontal = 10.dp).fillMaxWidth()
-        .height(height + 20.dp), clockShown)
+    val stage = outlineStage(clockShown, editing?.open == EditPart.Clock)
+    Outline(Modifier.align(Alignment.TopCenter).offset(y = f.clockTop - OUTSIDE).padding(horizontal = f.side - OUTSIDE).fillMaxWidth()
+        .height(height + OUTSIDE * 2), stage)
     AnimatedVisibility(f.stretches && clockShown,
-        Modifier.align(Alignment.TopEnd).offset(y = f.clockTop + height + 10.dp - 44.dp), fadeIn(), fadeOut()) {
+        Modifier.align(Alignment.TopEnd).offset(y = f.clockTop + height + OUTSIDE - 44.dp), fadeIn(), fadeOut()) {
         Box(
             // It is at the edge, where a drag would otherwise be the back gesture.
             Modifier.size(54.dp, 46.dp).systemGestureExclusion()
@@ -148,8 +156,12 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
                 },
         ) {
             // The corner of the outline, drawn thicker towards the inside, so that it keeps off the widgets below.
-            Canvas(Modifier.fillMaxSize().material()) {
-                val x = size.width - 10.dp.toPx() - HANDLE.toPx() / 2
+            Canvas(Modifier.fillMaxSize().graphicsLayer {
+                val out = outset(stage.value, GROWTH)
+                translationX = out.width.toPx()
+                translationY = out.height.toPx()
+            }.material()) {
+                val x = size.width - (f.side - OUTSIDE).toPx() - HANDLE.toPx() / 2
                 val y = 44.dp.toPx() - HANDLE.toPx() / 2
                 val p = continuousCorner(Offset(x, y), (CORNER - HANDLE / 2).toPx())
                 drawPath(p, Color.White, style = Stroke(HANDLE.toPx(), cap = StrokeCap.Round))
@@ -169,21 +181,47 @@ internal fun BoxScope.EditableButtons(f: LockscreenFrame, state: LockscreenState
             .pressable(label = button?.label ?: stringResource(R.string.fundamental_editor_add_button)) { edit?.onOpen(part) },
             Alignment.Center) {
             CornerButtonFace(button, Modifier.fillMaxSize())
-            Outline(Modifier.requiredSize(f.shortcut + 12.dp), marked, shape = CircleShape)
+            Outline(Modifier.requiredSize(f.shortcut + EDGE * 2), outlineStage(marked, editing?.open == part), shape = CircleShape)
         }
         AnimatedVisibility(marked && button != null,
             Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).offset(
-                x = if (start) f.shortcutInset - 13.dp else -(f.shortcutInset + f.shortcut - 23.dp), y = f.shortcutY - f.shortcut / 2 - 13.dp), fadeIn(), fadeOut()) {
+                x = if (start) f.shortcutInset - 16.dp else -(f.shortcutInset + f.shortcut - 20.dp), y = f.shortcutY - f.shortcut / 2 - 16.dp), fadeIn(), fadeOut()) {
             RemoveBadge(stringResource(R.string.fundamental_editor_remove)) { edit?.onRemoveButton(start) }
         }
     }
 }
 
-private val CORNER = 20.dp
+/** How far the outlines of the corner buttons reach beyond them. */
+private val EDGE = 8.dp
+/** The outlines of the clock, the date and the row of widgets: how far they are outside of the clock, and from one to the next. */
+internal val OUTSIDE = 6.dp
+internal val BETWEEN = 4.dp
+/** Along the middle of the line. */
+internal val CORNER = 20.dp
+/** How wide an outline is while the panel of its part is open. */
+internal val OPEN_LINE = 2.2.dp
 private val HANDLE = 4.dp
 
+/** How much further out an outline is while the panel of its part is open. */
+private val GROWTH = DpSize(3.dp, 3.dp)
+/** How far inside it starts when it appears. */
+private val START = DpSize((-5).dp, (-5).dp)
+
+/** Of an [Outline]: 0 hidden, 1 shown, 2 the panel of its part is open. */
 @Composable
-internal fun Outline(modifier: Modifier, shown: Boolean, width: Dp = 1.2.dp, shape: Shape = continuous(CORNER)) {
-    val visible by animateFloatAsState(if (shown) .8f else 0f)
-    Box(modifier.graphicsLayer { alpha = visible }.materialBorder(width, shape))
+internal fun outlineStage(shown: Boolean, open: Boolean = false): State<Float> =
+    animateFloatAsState(if (!shown) 0f else if (open) 2f else 1f, spring(.75f, 420f))
+
+private fun outset(stage: Float, growth: DpSize) = if (stage < 1) lerp(START, DpSize.Zero, stage) else growth * (stage - 1)
+
+/** Comes out of what it is around, and grows once more and gets thicker when that is opened. */
+@Composable
+internal fun Outline(modifier: Modifier, stage: State<Float>, growth: DpSize = GROWTH, shape: Shape = continuous(CORNER)) {
+    val width = remember(stage) { { lerp(1.2.dp, OPEN_LINE, (stage.value - 1).coerceIn(0f, 1f)) } }
+    val outset = remember(stage, growth) { { outset(stage.value, growth) } }
+    Box(modifier.graphicsLayer {
+        alpha = .8f * stage.value.coerceIn(0f, 1f)
+        // A layer would cut off what is outside.
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }.materialBorder(width, outset, shape))
 }

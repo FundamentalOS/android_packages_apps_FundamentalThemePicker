@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 FundamentalOS
+ * Copyright (C) 2026-2027 FundamentalOS
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -58,7 +58,8 @@ internal class ActivityEditorHost(private val activity: ComponentActivity) : Edi
     private val clock12 = ClockState({ time }, { minute }, false)
 
     override val saved =
-        LockscreenConfig.fromJson(Settings.Secure.getString(activity.contentResolver, LockscreenContract.SETTING_CONFIG))
+        LockscreenConfig.fromJson(Settings.Secure.getString(activity.contentResolver, LockscreenContract.SETTING_CONFIG),
+            activity.resources)
     override val isReady get() = wallpapers.wallpapers != null && system != null
     override val isOverWallpaper get() = false
     override val lockWallpaper get() = wallpapers.wallpapers?.lock

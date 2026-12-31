@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 FundamentalOS
+ * Copyright (C) 2026-2027 FundamentalOS
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 
 package org.fundamentalos.lockscreen.editor
 
+import android.content.res.Resources
 import android.view.RoundedCorner
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -66,6 +67,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -111,14 +113,16 @@ import org.fundamentalos.ui.material.surface
 /** Lock is how it opens and closes: the lock screen as it is, from edge to edge. */
 private enum class Stage { Lock, Choose, Edit }
 
-private val ConfigSaver = Saver<LockscreenConfig, String>({ it.toJson() }, { LockscreenConfig.fromJson(it) })
+private fun configSaver(resources: Resources) =
+    Saver<LockscreenConfig, String>({ it.toJson() }, { LockscreenConfig.fromJson(it, resources) })
 
 /** Fills the display. */
 @Composable
 fun EditorScreen(host: EditorHost) {
     // Everything saveable is what the user has done so far: it outlives the process, for example while the wallpaper
     // picker is open.
-    var draft by rememberSaveable(stateSaver = ConfigSaver) { mutableStateOf(host.saved) }
+    val resources = LocalContext.current.resources
+    var draft by rememberSaveable(stateSaver = remember(resources) { configSaver(resources) }) { mutableStateOf(host.saved) }
     var stage by rememberSaveable { mutableStateOf(Stage.Lock) }
     var panel by rememberSaveable { mutableStateOf<EditPart?>(null) }
     // What the user has put into the corners: null is what was there before, "" nothing at all.

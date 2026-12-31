@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 FundamentalOS
+ * Copyright (C) 2026-2027 FundamentalOS
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -102,8 +102,7 @@ import org.fundamentalos.ui.component.RoundButton
 import org.fundamentalos.ui.component.WeightSlider
 import org.fundamentalos.ui.component.panelTile
 import org.fundamentalos.ui.foundation.textStyle
-import org.fundamentalos.ui.icon.Glyph
-import org.fundamentalos.ui.icon.GlyphIcon
+import org.fundamentalos.ui.icon.SymbolIcon
 import org.fundamentalos.ui.interaction.pressable
 import org.fundamentalos.ui.material.Backdrop
 import org.fundamentalos.ui.material.Material
@@ -114,12 +113,12 @@ import org.fundamentalos.ui.material.material
 internal fun BoxScope.EditBar(statusBar: Dp, onCancel: () -> Unit, onDone: () -> Unit, onWallpaper: () -> Unit) {
     Row(Modifier.align(Alignment.TopCenter).offset(y = statusBar - 7.dp).fillMaxWidth().padding(horizontal = 18.dp),
         Arrangement.SpaceBetween) {
-        RoundButton(Glyph.Close, stringResource(R.string.fundamental_editor_cancel), onClick = onCancel)
-        RoundButton(Glyph.Check, stringResource(R.string.fundamental_editor_done), onClick = onDone)
+        RoundButton(R.drawable.ic_fundamental_close, stringResource(R.string.fundamental_editor_cancel), onClick = onCancel)
+        RoundButton(R.drawable.ic_fundamental_check, stringResource(R.string.fundamental_editor_done), onClick = onDone)
     }
     // Between the shortcuts, in place of the line about charging.
     PillButton(stringResource(R.string.fundamental_editor_wallpaper), Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp),
-        Glyph.Image, onClick = onWallpaper)
+        R.drawable.ic_fundamental_image, onClick = onWallpaper)
 }
 
 /** null is the material itself. Their names are in fundamental_editor_colors. */
@@ -290,7 +289,7 @@ private fun PanelSwitch(label: String, isOn: Boolean, modifier: Modifier = Modif
         .semantics { toggleableState = ToggleableState(isOn) }
         .panelTile(isOn).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText(label, Modifier.silent(), textStyle(12f, 500, colors.ink), maxLines = 1)
-        if (isOn) GlyphIcon(Glyph.Check, Modifier.padding(start = 5.dp).size(12.dp), colors.ink)
+        if (isOn) SymbolIcon(R.drawable.ic_fundamental_check_small, Modifier.padding(start = 5.dp).size(12.dp), colors.ink)
     }
 }
 
@@ -335,10 +334,10 @@ internal fun ButtonPanel(affordances: List<Affordance>, now: CornerButton?, host
             Column(Modifier.size(92.dp).graphicsLayer { alpha = if (a.enabled) 1f else .4f }
                 .pressable(if (a.enabled) 1.08f else 1f, label = b.label) { if (a.enabled) onPick(b) else explain(context, host, a, onOpen) }
                 .semantics { selected = b.id == now?.id }.panelTile(b.id == now?.id), Arrangement.Center, Alignment.CenterHorizontally) {
-                val glyph = b.glyph
+                val symbol = b.symbol
                 // A copy, because the button on the lock screen is another colour.
                 val icon = remember(b.icon) { b.icon?.run { constantState?.newDrawable()?.mutate() ?: this } }
-                if (glyph != null) GlyphIcon(glyph, Modifier.size(34.dp), colors.ink)
+                if (symbol != null) SymbolIcon(symbol, Modifier.size(34.dp), colors.ink)
                 else Canvas(Modifier.size(34.dp)) {
                     if (icon == null) return@Canvas
                     icon.setTint(colors.ink.toArgb())

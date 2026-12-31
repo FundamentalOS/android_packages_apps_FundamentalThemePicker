@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 FundamentalOS
+ * Copyright (C) 2026-2027 FundamentalOS
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,7 +31,7 @@ import java.net.URISyntaxException
 import org.fundamentalos.lockscreen.CornerButton
 import org.fundamentalos.lockscreen.editor.Affordance
 import org.fundamentalos.lockscreen.editor.Corners
-import org.fundamentalos.lockscreen.part.buttonGlyph
+import org.fundamentalos.lockscreen.part.buttonSymbol
 
 /** What only SystemUI knows. */
 @Immutable
@@ -59,9 +59,9 @@ internal fun readSystemUi(context: Context): SystemUi {
     val selected = context.rows(SELECTIONS) { text("slot_id") to text("affordance_id") }.toMap()
     val affordances = if (SLOT_START !in slots || SLOT_END !in slots) emptyList() else context.rows(AFFORDANCES) {
         val id = text("id") ?: return@rows null
-        val glyph = buttonGlyph(id)
-        val icon = if (glyph != null) null else context.icon(text("icon_package_name"), int("icon"))
-        Affordance(CornerButton(id, text("name") ?: id, glyph, icon), int("is_enabled") == 1, text("enablement_title"),
+        val symbol = buttonSymbol(id)
+        val icon = if (symbol != null) null else context.icon(text("icon_package_name"), int("icon"))
+        Affordance(CornerButton(id, text("name") ?: id, symbol, icon), int("is_enabled") == 1, text("enablement_title"),
             text("enablement_explanation"), text("enablement_action_text"), text("enablement_action_intent")?.let(::intent))
     }.filterNotNull()
     val sensor = context.rows(RUNTIME_VALUES) { text("name") to text("value") }.toMap()["udfps_location"]?.let(::sensor)

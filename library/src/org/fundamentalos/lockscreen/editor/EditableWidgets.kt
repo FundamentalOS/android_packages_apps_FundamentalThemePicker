@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 FundamentalOS
+ * Copyright (C) 2026-2027 FundamentalOS
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -77,8 +77,7 @@ import org.fundamentalos.ui.component.RemoveBadge
 import org.fundamentalos.ui.foundation.continuous
 import org.fundamentalos.ui.foundation.inset
 import org.fundamentalos.ui.foundation.textStyle
-import org.fundamentalos.ui.icon.Glyph
-import org.fundamentalos.ui.icon.GlyphIcon
+import org.fundamentalos.ui.icon.SymbolIcon
 import org.fundamentalos.ui.interaction.tap
 import org.fundamentalos.ui.material.Material
 import org.fundamentalos.ui.material.material
@@ -144,7 +143,7 @@ internal fun BoxScope.EditableWidgets(f: LockscreenFrame, state: LockscreenState
         Outline(Modifier.requiredSize(f.width - (f.side - OUTSIDE) * 2, f.rowHeight + (f.gap - OUTSIDE - BETWEEN) * 2),
             outlineStage(open || editing != null && editing.open == null, open), DpSize(0.dp, 4.dp))
         if (config.widgets.isEmpty()) Row(Modifier.material(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            GlyphIcon(Glyph.AddCircle, Modifier.size(20.dp))
+            SymbolIcon(R.drawable.ic_fundamental_add_circle, Modifier.size(20.dp))
             BasicText(stringResource(R.string.fundamental_editor_add_widgets), style = textStyle(16f, 600))
         } else EditableWidgetRow(config.widgets, f.rowWidth, state, Modifier.fillMaxSize(),
             if (open) { w -> edit?.onChange(current.copy(widgets = current.widgets - w)) } else null,

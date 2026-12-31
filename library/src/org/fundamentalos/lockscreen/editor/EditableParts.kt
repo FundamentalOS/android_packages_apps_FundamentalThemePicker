@@ -20,7 +20,6 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -64,6 +63,7 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import java.util.Locale
+import kotlin.math.abs
 import org.fundamentalos.lockscreen.LockscreenState
 import org.fundamentalos.lockscreen.clock.Clock
 import org.fundamentalos.lockscreen.clock.ClockPart
@@ -119,9 +119,10 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
     val current by rememberUpdatedState(config)
     val frame by rememberUpdatedState(f)
     val edit by rememberUpdatedState(editing)
-    var stretching by remember { mutableStateOf(false) }
-    val settling by animateDpAsState(f.clockHeight, if (stretching) snap() else spring(stiffness = 500f))
-    val height = if (stretching) f.clockHeight else settling // exactly under the finger
+    // Where the finger pulls it. That is only saved at the end, because everything else depends on what is saved.
+    var pull by remember { mutableStateOf<Dp?>(null) }
+    // Softly behind the finger, and with its speed when it lets go.
+    val height by animateDpAsState(pull ?: f.clockHeight, if (pull != null) spring(1f, 2000f) else spring(stiffness = 500f))
     val lowest = state.clocks.byId(config.clock).heights(config.clockSettings).start.value
     val view = LocalView.current
     ClockPart(f, state, height)
@@ -139,19 +140,35 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
                 .pointerInput(config.clock, lowest) {
                     var h = 0f
                     var place = WidgetPlace.Bottom
-                    detectDragGestures(
-                        onDragStart = { h = frame.clockHeight.value; place = current.widgetPlace; stretching = true },
-                        onDragEnd = { stretching = false },
-                        onDragCancel = { stretching = false },
-                    ) { change, drag ->
-                        change.consume()
-                        h += drag.y / density
+                    var high = false
+                    // The widgets make room at once, and come back if it ends where it began.
+                    fun save() {
                         val to = h.coerceIn(lowest, frame.maxClock.value)
-                        // The widgets make room at once, and come back if it ends where it began.
-                        val next = current.copy(clockHeight = if (to > lowest) to else 0f, widgetPlace = if (to > lowest) WidgetPlace.Bottom else place)
-                        if (next.widgetPlace != current.widgetPlace && current.widgets.isNotEmpty())
-                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        edit?.onChange(next)
+                        edit?.onChange(current.copy(clockHeight = if (high) to else 0f, widgetPlace = if (high) WidgetPlace.Bottom else place))
+                    }
+                    val end = { save(); pull = null }
+                    try {
+                        detectDragGestures(
+                            onDragStart = {
+                                h = frame.clockHeight.value
+                                high = h > lowest
+                                place = current.widgetPlace
+                                pull = h.dp
+                            },
+                            onDragEnd = end,
+                            onDragCancel = end,
+                        ) { change, drag ->
+                            change.consume()
+                            h += drag.y / density
+                            pull = resisting(h, lowest, frame.maxClock.value).dp
+                            if (h > lowest == high) return@detectDragGestures
+                            high = !high
+                            if (place != WidgetPlace.Bottom && current.widgets.isNotEmpty())
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            save()
+                        }
+                    } finally { // the clock may change, or editing end, with the finger still down
+                        if (pull != null) end()
                     }
                 },
         ) {
@@ -168,6 +185,13 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
             }
         }
     }
+}
+
+/** [h] between [min] and [max]. Beyond them it still follows, but less and less. */
+private fun resisting(h: Float, min: Float, max: Float): Float {
+    val to = h.coerceIn(min, max)
+    val beyond = (h - to) / 2
+    return to + beyond / (1 + abs(beyond) / 16)
 }
 
 @Composable

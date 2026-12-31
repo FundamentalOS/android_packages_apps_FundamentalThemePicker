@@ -92,7 +92,7 @@ import org.fundamentalos.lockscreen.clockHeights
 import org.fundamentalos.lockscreen.config.LockscreenConfig
 import org.fundamentalos.lockscreen.config.Widget
 import org.fundamentalos.lockscreen.layout.LockscreenFrame
-import org.fundamentalos.lockscreen.part.SensorRing
+import org.fundamentalos.lockscreen.part.SensorButton
 import org.fundamentalos.lockscreen.part.lunarDate
 import org.fundamentalos.ui.component.Panel
 import org.fundamentalos.ui.foundation.PillShape
@@ -365,8 +365,8 @@ private fun Fingerprint(sensor: DpRect, backdrop: Backdrop?, clock: ClockState) 
     val state = remember(backdrop) { BackdropState(backdrop) }
     CompositionLocalProvider(LocalBackdrop provides state) {
         Box(Modifier.fillMaxSize().onPlaced { state.coordinates = it }) {
-            SensorRing(clock, Modifier.offset(sensor.left, sensor.top)
-                .size(sensor.right - sensor.left, sensor.bottom - sensor.top).padding(6.dp))
+            SensorButton(clock, Modifier.offset(sensor.left, sensor.top)
+                .size(sensor.right - sensor.left, sensor.bottom - sensor.top))
         }
     }
 }

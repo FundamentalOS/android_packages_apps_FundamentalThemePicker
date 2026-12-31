@@ -19,8 +19,12 @@ package org.fundamentalos.lockscreen.editor
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -133,15 +137,18 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
     val settings = remember(config.clockOptions) { config.clockSettings }
     val lowest = state.clocks.byId(config.clock).heights(settings).start.value
     val view = LocalView.current
-    // Clocks fade into each other, each in its own place.
+    // Clocks fade into each other, each in its own place, see ClockView for why not with fadeIn and fadeOut.
     AnimatedContent(config.clock, Modifier.align(Alignment.TopCenter).padding(horizontal = f.side), {
-        (fadeIn(tween(220, 60)) togetherWith fadeOut(tween(140))).using(SizeTransform(clip = false))
+        (EnterTransition.None togetherWith ExitTransition.None).using(SizeTransform(clip = false))
     }) { id ->
+        val alpha = transition.animateFloat({ if (targetState == EnterExitState.Visible) tween(220, 60) else tween(140) }, "clock") {
+            if (it == EnterExitState.Visible) 1f else 0f
+        }
         val own by animateDpAsState(pull ?: f.clockHeight, motion)
         val last = remember { arrayOf(f.clockTop, own) }
         if (id == config.clock) { last[0] = f.clockTop; last[1] = own }
         ClockView(state.clocks.byId(id), state.clock, settings, config.lunar,
-            Modifier.padding(top = last[0]).fillMaxWidth().height(last[1]))
+            Modifier.padding(top = last[0]).fillMaxWidth().height(last[1])) { alpha.value }
     }
     if (editing != null) Box(Modifier.align(Alignment.TopCenter).offset(y = top).padding(horizontal = f.side).fillMaxWidth()
         .height(height).tap { edit?.onOpen(EditPart.Clock) })

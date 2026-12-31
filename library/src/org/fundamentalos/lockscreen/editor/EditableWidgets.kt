@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
@@ -73,6 +74,7 @@ import org.fundamentalos.lockscreen.config.Widget
 import org.fundamentalos.lockscreen.config.WidgetPlace
 import org.fundamentalos.lockscreen.layout.LockscreenFrame
 import org.fundamentalos.lockscreen.widget.WidgetView
+import org.fundamentalos.lockscreen.widget.alignment
 import org.fundamentalos.lockscreen.widget.place
 import org.fundamentalos.lockscreen.widget.width
 import org.fundamentalos.ui.component.RemoveBadge
@@ -105,7 +107,7 @@ internal fun BoxScope.EditableWidgets(f: LockscreenFrame, state: LockscreenState
     }
     Box(
         Modifier.align(Alignment.TopCenter).offset { IntOffset(0, top.roundToInt()) }
-            .padding(horizontal = f.side).fillMaxWidth().height(f.rowHeight)
+            .padding(horizontal = f.shortcutInset).fillMaxWidth().height(f.rowHeight)
             .then(if (editing == null) Modifier else Modifier
                 .tap { edit?.onOpen(EditPart.Widgets) }
                 .then(if (editing.open != null) Modifier else Modifier.pointerInput(Unit) {
@@ -146,7 +148,7 @@ internal fun BoxScope.EditableWidgets(f: LockscreenFrame, state: LockscreenState
         if (config.widgets.isEmpty()) Row(Modifier.material(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             GlyphIcon(Glyph.Plus, Modifier.size(20.dp).border(1.5.dp, Color.White, CircleShape), stroke = 2.2f)
             BasicText(stringResource(R.string.fundamental_editor_add_widgets), style = textStyle(16f, 600))
-        } else EditableWidgetRow(config.widgets, state, Modifier.fillMaxSize(),
+        } else EditableWidgetRow(config.widgets, f.rowWidth, state, Modifier.fillMaxSize(),
             if (open) { w -> edit?.onChange(current.copy(widgets = current.widgets - w)) } else null,
             // Only once a tap has opened the row; before that it moves as a whole.
             if (open) { to -> edit?.onChange(current.copy(widgets = to)) } else null)
@@ -155,7 +157,7 @@ internal fun BoxScope.EditableWidgets(f: LockscreenFrame, state: LockscreenState
 
 /** As [WidgetRow], but the widgets can be moved and removed. */
 @Composable
-private fun EditableWidgetRow(widgets: List<Widget>, state: LockscreenState, modifier: Modifier,
+private fun EditableWidgetRow(widgets: List<Widget>, room: Dp, state: LockscreenState, modifier: Modifier,
     /** Shows every widget on a tile with a button to remove it. */
     onRemove: ((Widget) -> Unit)?,
     /** Lets the user drag the widgets into another order. */
@@ -167,7 +169,7 @@ private fun EditableWidgetRow(widgets: List<Widget>, state: LockscreenState, mod
     var held by remember { mutableStateOf<Widget?>(null) }
     Box(modifier, Alignment.Center) {
         for (w in order) key(w) {
-            val target = with(density) { order.place(w).toPx() }
+            val target = with(density) { order.place(w, room).toPx() }
             var x by remember { mutableFloatStateOf(target) }
             val lifted = held == w
             LaunchedEffect(target, lifted) {
@@ -176,7 +178,7 @@ private fun EditableWidgetRow(widgets: List<Widget>, state: LockscreenState, mod
             val size by animateFloatAsState(if (lifted) 1.1f else 1f, spring(.7f, 600f))
             Box(Modifier.zIndex(if (lifted) 1f else 0f).offset { IntOffset(x.roundToInt(), 0) }.width(w.width)
                 .graphicsLayer { scaleX = size; scaleY = size }
-                .then(if (onOrder == null) Modifier else Modifier.pointerInput(widgets) {
+                .then(if (onOrder == null) Modifier else Modifier.pointerInput(widgets, room) {
                     detectHorizontalDragGestures(
                         onDragStart = { held = w; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) },
                         onDragEnd = { held = null; if (order != widgets) commit?.invoke(order) },
@@ -187,19 +189,19 @@ private fun EditableWidgetRow(widgets: List<Widget>, state: LockscreenState, mod
                         // The others make room as soon as another place is nearer.
                         val rest = order - w
                         val best = (0..rest.size).map { rest.take(it) + w + rest.drop(it) }
-                            .minBy { abs(it.place(w).toPx() - x) }
+                            .minBy { abs(it.place(w, room).toPx() - x) }
                         if (best != order) {
                             order = best
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         }
                     }
-                }), if (w.columns > 1) Alignment.CenterStart else Alignment.Center) {
+                }), Alignment.Center) {
                 if (onRemove != null) Box(Modifier.matchParentSize().layout { m, c ->
                     val more = 8.dp.roundToPx()
                     val p = m.measure(Constraints.fixed(c.maxWidth + 2 * more, c.maxHeight + 2 * more))
                     layout(c.maxWidth, c.maxHeight) { p.place(-more, -more) }
                 }.surface(continuous(18.dp), Material.SurfaceDim))
-                WidgetView(w, state)
+                WidgetView(w, state, order.alignment(w))
                 // Out of the way while anything is dragged.
                 if (onRemove != null) AnimatedVisibility(held == null, Modifier.align(Alignment.TopStart).offset((-28).dp, (-28).dp),
                     fadeIn(tween(150)), fadeOut(tween(100))) { RemoveBadge(stringResource(R.string.fundamental_editor_remove)) { onRemove(w) } }

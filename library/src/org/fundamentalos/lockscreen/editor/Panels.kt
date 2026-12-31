@@ -22,10 +22,6 @@ import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.widget.CheckBox
 import android.widget.FrameLayout
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -96,6 +92,7 @@ import org.fundamentalos.lockscreen.config.Widget
 import org.fundamentalos.lockscreen.widget.LocalAppContext
 import org.fundamentalos.lockscreen.widget.WidgetInfo
 import org.fundamentalos.lockscreen.widget.WidgetView
+import org.fundamentalos.ui.component.Exchange
 import org.fundamentalos.ui.component.LocalPanelColors
 import org.fundamentalos.ui.component.PANEL_PADDING
 import org.fundamentalos.ui.component.PillButton
@@ -174,8 +171,8 @@ internal fun ClockPanel(config: LockscreenConfig, clocks: ClockStore, state: Clo
         }
     }
     // Those of the last clock stay until they are out of sight.
-    AnimatedContent(clock, transitionSpec = { fadeIn() togetherWith fadeOut() }, contentKey = { it.options(settings).map(ClockOption::id) }) { c ->
-        Column {
+    Exchange(clock, { c -> c.options(settings).map(ClockOption::id) }, clip = true) { c ->
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             for (option in c.options(settings)) when (option) {
                 is ClockOption.Choice -> Box(Modifier.padding(top = 12.dp)) { ItemChoices(c, option, settings) { choose(option, it) } }
                 is ClockOption.Range -> WeightSlider(settings.getNumber(option.id, option.min, option.max, option.initial), option.min..option.max,

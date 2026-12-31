@@ -99,7 +99,7 @@ internal fun BoxScope.EditableWidgets(f: LockscreenFrame, state: LockscreenState
     LaunchedEffect(target, held) {
         if (held) return@LaunchedEffect
         // Goes on from where the finger let go, and as fast.
-        if (top != target) animate(top, target, speed, spring(.86f, 420f)) { v, _ -> top = v }
+        if (top != target) animate(top, target, speed, settling()) { v, _ -> top = v }
         speed = 0f
     }
     Box(

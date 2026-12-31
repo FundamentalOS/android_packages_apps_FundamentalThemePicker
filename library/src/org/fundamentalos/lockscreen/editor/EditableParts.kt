@@ -17,12 +17,16 @@
 package org.fundamentalos.lockscreen.editor
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -66,7 +70,7 @@ import java.util.Locale
 import kotlin.math.abs
 import org.fundamentalos.lockscreen.LockscreenState
 import org.fundamentalos.lockscreen.clock.Clock
-import org.fundamentalos.lockscreen.clock.ClockPart
+import org.fundamentalos.lockscreen.clock.ClockView
 import org.fundamentalos.lockscreen.config.LockscreenConfig
 import org.fundamentalos.lockscreen.config.WidgetPlace
 import org.fundamentalos.lockscreen.layout.LockscreenFrame
@@ -121,19 +125,30 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
     val edit by rememberUpdatedState(editing)
     // Where the finger pulls it. That is only saved at the end, because everything else depends on what is saved.
     var pull by remember { mutableStateOf<Dp?>(null) }
-    // Softly behind the finger, and with its speed when it lets go.
-    val height by animateDpAsState(pull ?: f.clockHeight, if (pull != null) spring(1f, 2000f) else spring(stiffness = 500f))
+    // Softly behind the finger, and with its speed when it lets go. The outline also goes from one clock to the next.
+    val motion = if (pull != null) spring(1f, 2000f) else settling<Dp>()
+    val height by animateDpAsState(pull ?: f.clockHeight, motion)
+    val top by animateDpAsState(f.clockTop, settling())
     val lowest = state.clocks.byId(config.clock).heights(config.clockSettings).start.value
     val view = LocalView.current
-    ClockPart(f, state, height)
-    if (editing != null) Box(Modifier.align(Alignment.TopCenter).offset(y = f.clockTop).padding(horizontal = f.side).fillMaxWidth()
+    // Clocks fade into each other, each in its own place.
+    AnimatedContent(config.clock, Modifier.align(Alignment.TopCenter).padding(horizontal = f.side), {
+        (fadeIn(tween(220, 60)) togetherWith fadeOut(tween(140))).using(SizeTransform(clip = false))
+    }) { id ->
+        val own by animateDpAsState(pull ?: f.clockHeight, motion)
+        val last = remember { arrayOf(f.clockTop, own) }
+        if (id == config.clock) { last[0] = f.clockTop; last[1] = own }
+        ClockView(state.clocks.byId(id), state.clock, config.clockSettings,
+            Modifier.padding(top = last[0]).fillMaxWidth().height(last[1]))
+    }
+    if (editing != null) Box(Modifier.align(Alignment.TopCenter).offset(y = top).padding(horizontal = f.side).fillMaxWidth()
         .height(height).tap { edit?.onOpen(EditPart.Clock) })
     val clockShown = editing != null && (editing.open == null || editing.open == EditPart.Clock)
     val stage = outlineStage(clockShown, editing?.open == EditPart.Clock)
-    Outline(Modifier.align(Alignment.TopCenter).offset(y = f.clockTop - OUTSIDE).padding(horizontal = f.side - OUTSIDE).fillMaxWidth()
+    Outline(Modifier.align(Alignment.TopCenter).offset(y = top - OUTSIDE).padding(horizontal = f.side - OUTSIDE).fillMaxWidth()
         .height(height + OUTSIDE * 2), stage)
     AnimatedVisibility(f.stretches && clockShown,
-        Modifier.align(Alignment.TopEnd).offset(y = f.clockTop + height + OUTSIDE - 44.dp), fadeIn(), fadeOut()) {
+        Modifier.align(Alignment.TopEnd).offset(y = top + height + OUTSIDE - 44.dp), fadeIn(), fadeOut()) {
         Box(
             // It is at the edge, where a drag would otherwise be the back gesture.
             Modifier.size(54.dp, 46.dp).systemGestureExclusion()
@@ -186,6 +201,9 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
         }
     }
 }
+
+/** For everything that gets another place while the lock screen is edited, so that it moves together. */
+internal fun <T> settling() = spring<T>(.86f, 420f)
 
 /** [h] between [min] and [max]. Beyond them it still follows, but less and less. */
 private fun resisting(h: Float, min: Float, max: Float): Float {

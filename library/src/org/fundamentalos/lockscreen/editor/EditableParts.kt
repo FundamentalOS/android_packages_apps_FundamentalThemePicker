@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 FundamentalOS
+ * Copyright (C) 2026-2027 FundamentalOS
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,14 +51,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -129,7 +130,8 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
     val motion = if (pull != null) spring(1f, 2000f) else settling<Dp>()
     val height by animateDpAsState(pull ?: f.clockHeight, motion)
     val top by animateDpAsState(f.clockTop, settling())
-    val lowest = state.clocks.byId(config.clock).heights(config.clockSettings).start.value
+    val settings = remember(config.clockOptions) { config.clockSettings }
+    val lowest = state.clocks.byId(config.clock).heights(settings).start.value
     val view = LocalView.current
     // Clocks fade into each other, each in its own place.
     AnimatedContent(config.clock, Modifier.align(Alignment.TopCenter).padding(horizontal = f.side), {
@@ -138,7 +140,7 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
         val own by animateDpAsState(pull ?: f.clockHeight, motion)
         val last = remember { arrayOf(f.clockTop, own) }
         if (id == config.clock) { last[0] = f.clockTop; last[1] = own }
-        ClockView(state.clocks.byId(id), state.clock, config.clockSettings, config.lunar,
+        ClockView(state.clocks.byId(id), state.clock, settings, config.lunar,
             Modifier.padding(top = last[0]).fillMaxWidth().height(last[1]))
     }
     if (editing != null) Box(Modifier.align(Alignment.TopCenter).offset(y = top).padding(horizontal = f.side).fillMaxWidth()
@@ -188,6 +190,8 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
                 },
         ) {
             // The corner of the outline, drawn thicker towards the inside, so that it keeps off the widgets below.
+            val density = LocalDensity.current
+            val corner = remember(density) { with(density) { continuousCorner((CORNER - HANDLE / 2).toPx()) } }
             Canvas(Modifier.fillMaxSize().graphicsLayer {
                 val out = outset(stage.value, GROWTH)
                 translationX = out.width.toPx()
@@ -195,8 +199,7 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
             }.material()) {
                 val x = size.width - (f.side - OUTSIDE).toPx() - HANDLE.toPx() / 2
                 val y = 44.dp.toPx() - HANDLE.toPx() / 2
-                val p = continuousCorner(Offset(x, y), (CORNER - HANDLE / 2).toPx())
-                drawPath(p, Color.White, style = Stroke(HANDLE.toPx(), cap = StrokeCap.Round))
+                translate(x, y) { drawPath(corner, Color.White, style = Stroke(HANDLE.toPx(), cap = StrokeCap.Round)) }
             }
         }
     }

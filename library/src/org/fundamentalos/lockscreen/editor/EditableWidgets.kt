@@ -24,7 +24,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -147,7 +144,7 @@ internal fun BoxScope.EditableWidgets(f: LockscreenFrame, state: LockscreenState
         Outline(Modifier.requiredSize(f.width - (f.side - OUTSIDE) * 2, f.rowHeight + (f.gap - OUTSIDE - BETWEEN) * 2),
             outlineStage(open || editing != null && editing.open == null, open), DpSize(0.dp, 4.dp))
         if (config.widgets.isEmpty()) Row(Modifier.material(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            GlyphIcon(Glyph.Plus, Modifier.size(20.dp).border(1.5.dp, Color.White, CircleShape), stroke = 2.2f)
+            GlyphIcon(Glyph.AddCircle, Modifier.size(20.dp))
             BasicText(stringResource(R.string.fundamental_editor_add_widgets), style = textStyle(16f, 600))
         } else EditableWidgetRow(config.widgets, f.rowWidth, state, Modifier.fillMaxSize(),
             if (open) { w -> edit?.onChange(current.copy(widgets = current.widgets - w)) } else null,

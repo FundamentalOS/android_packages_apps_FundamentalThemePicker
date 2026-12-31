@@ -198,7 +198,7 @@ private fun EditableWidgetRow(widgets: List<Widget>, state: LockscreenState, mod
                     val more = 8.dp.roundToPx()
                     val p = m.measure(Constraints.fixed(c.maxWidth + 2 * more, c.maxHeight + 2 * more))
                     layout(c.maxWidth, c.maxHeight) { p.place(-more, -more) }
-                }.surface(continuous(18.dp), Material.Page))
+                }.surface(continuous(18.dp), Material.SurfaceDim))
                 WidgetView(w, state)
                 // Out of the way while anything is dragged.
                 if (onRemove != null) AnimatedVisibility(held == null, Modifier.align(Alignment.TopStart).offset((-28).dp, (-28).dp),

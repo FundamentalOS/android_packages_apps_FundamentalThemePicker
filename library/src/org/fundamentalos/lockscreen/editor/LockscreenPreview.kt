@@ -82,7 +82,7 @@ internal fun LockscreenPreview(
     val dimmed = remember(dim) { ColorFilter.lighting(Color(1 - dim, 1 - dim, 1 - dim), Color.Black) }
     BoxWithConstraints(modifier.fillMaxSize().onPlaced { lit.coordinates = it }) {
         // A new wallpaper lies under the old one, which fades out.
-        AnimatedContent(wallpaper?.picture ?: backdrop?.blurred(Material.Page), Modifier.fillMaxSize().graphicsLayer { alpha = pictureAlpha() }.background(Color.Black),
+        AnimatedContent(wallpaper?.picture ?: backdrop?.blurred(Material.SurfaceDim), Modifier.fillMaxSize().graphicsLayer { alpha = pictureAlpha() }.background(Color.Black),
             { ContentTransform(EnterTransition.None, fadeOut(tween(300)), -1f, null) }) {
             if (it != null) Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, colorFilter = dimmed)
         }

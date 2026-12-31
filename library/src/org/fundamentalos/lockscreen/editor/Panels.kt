@@ -192,7 +192,7 @@ internal fun ClockPanel(config: LockscreenConfig, clocks: ClockStore, state: Clo
                     .then(if (c == config.color) Modifier.border(2.dp, colors.ink, CircleShape) else Modifier).padding(5.dp)
                     .clip(CircleShape)) {
                     if (c != null) Box(Modifier.fillMaxSize().background(Color(c)))
-                    else backdrop?.let { Image(it.blurred(Material.Text), null, Modifier.fillMaxSize(), BiasAlignment(0f, -.5f), ContentScale.Crop) }
+                    else backdrop?.let { Image(it.blurred(Material.Primary), null, Modifier.fillMaxSize(), BiasAlignment(0f, -.5f), ContentScale.Crop) }
                     // Keeps bright ones visible on a bright panel.
                     Box(Modifier.fillMaxSize().border(1.dp, Color.Black.copy(alpha = .12f), CircleShape))
                 }

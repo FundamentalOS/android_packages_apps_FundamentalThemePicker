@@ -233,7 +233,7 @@ fun EditorScreen(host: EditorHost) {
 
             // Always there, but behind the lock screen: it comes into view as that gets smaller.
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (small.value == 0f) 0f else 1f }) {
-                shown?.let { Image(it.blurred(Material.Page), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+                shown?.let { Image(it.blurred(Material.SurfaceDim), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
                 ChooseText(w, h, stage == Stage.Choose, { small.value }, ::cancel)
             }
 
@@ -251,7 +251,7 @@ fun EditorScreen(host: EditorHost) {
                 Card({ small.value }, round, home?.backdrop, Modifier.offset(x = w * NEXT)
                     .clickable(null, null, enabled = stage == Stage.Choose) { message.show(homeLater) }
                     .semantics { contentDescription = homeLabel }) {
-                    (home?.picture ?: home?.backdrop?.blurred(Material.Page))?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+                    (home?.picture ?: home?.backdrop?.blurred(Material.SurfaceDim))?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
                     HomeSketch(1 / SCALE, Modifier.fillMaxSize().padding(10.dp / SCALE))
                 }
                 Card({ small.value }, round, shown) {
@@ -338,7 +338,7 @@ private fun BoxScope.Message(state: MessageState) {
         state.isShown = false
     }
     AnimatedVisibility(state.isShown, Modifier.align(Alignment.BottomCenter).padding(start = 32.dp, end = 32.dp, bottom = 96.dp), fadeIn(), fadeOut()) {
-        BasicText(state.text, Modifier.surface(PillShape, Material.Page).semantics { liveRegion = LiveRegionMode.Polite }
+        BasicText(state.text, Modifier.surface(PillShape, Material.SurfaceDim).semantics { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 18.dp, vertical = 11.dp), textStyle(15f, 500, Color.White).copy(textAlign = TextAlign.Center))
     }
 }

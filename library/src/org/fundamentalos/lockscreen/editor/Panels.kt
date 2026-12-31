@@ -77,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.text.Collator
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.fundamentalos.clock.ClockOption
@@ -89,6 +90,7 @@ import org.fundamentalos.lockscreen.clock.ClockStore
 import org.fundamentalos.lockscreen.clock.ClockView
 import org.fundamentalos.lockscreen.config.LockscreenConfig
 import org.fundamentalos.lockscreen.config.Widget
+import org.fundamentalos.lockscreen.part.lunarDate
 import org.fundamentalos.lockscreen.widget.LocalAppContext
 import org.fundamentalos.lockscreen.widget.WidgetInfo
 import org.fundamentalos.lockscreen.widget.WidgetView
@@ -164,15 +166,20 @@ internal fun ClockPanel(config: LockscreenConfig, clocks: ClockStore, state: Clo
                     val width = 360.dp
                     val height = c.heights(PLAIN).start
                     val s = minOf(82.dp / width, 62.dp / height)
-                    ClockView(c, still, PLAIN, Modifier.requiredSize(width, height).graphicsLayer { scaleX = s; scaleY = s })
+                    ClockView(c, still, PLAIN, config.lunar, Modifier.requiredSize(width, height).graphicsLayer { scaleX = s; scaleY = s })
                 }
                 BasicText(c.name, Modifier.padding(top = 6.dp).silent(), textStyle(12f, 500, colors.ink))
             }
         }
     }
+    val hasLunar = lunarDate(state.minute().toLocalDate(), Locale.getDefault()) != null
     // Those of the last clock stay until they are out of sight.
-    Exchange(clock, { c -> c.options(settings).map(ClockOption::id) }, clip = true) { c ->
+    Exchange(clock, { c -> c.showsDate to c.options(settings).map(ClockOption::id) }, clip = true) { c ->
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            // With other clocks a tap on the date does this.
+            if (c.showsDate && hasLunar) PanelSwitch(stringResource(R.string.fundamental_editor_lunar), config.lunar, Modifier.padding(top = 12.dp)) {
+                onChange(config.copy(lunar = it))
+            }
             for (option in c.options(settings)) when (option) {
                 is ClockOption.Choice -> Box(Modifier.padding(top = 12.dp)) { ItemChoices(c, option, settings) { choose(option, it) } }
                 is ClockOption.Range -> WeightSlider(settings.getNumber(option.id, option.min, option.max, option.initial), option.min..option.max,
@@ -248,7 +255,7 @@ internal fun WidgetPanel(config: LockscreenConfig, state: LockscreenState, provi
             val isPresent = name in present
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Heading(widgets.first().app) {
-                    if (isPresent && widgets.any { it.asksPublic }) PublicSwitch(name in config.publicApps) { on ->
+                    if (isPresent && widgets.any { it.asksPublic }) PanelSwitch(stringResource(R.string.fundamental_editor_widget_public), name in config.publicApps, Modifier.padding(start = 12.dp)) { on ->
                         onChange(config.copy(publicApps = if (on) config.publicApps + name else config.publicApps - name))
                     }
                 }
@@ -276,12 +283,10 @@ private fun Heading(text: String, end: @Composable () -> Unit = {}) =
         end()
     }
 
-/** Whether the widgets of an app may show something while the phone is locked. */
 @Composable
-private fun PublicSwitch(isOn: Boolean, onChange: (Boolean) -> Unit) {
+private fun PanelSwitch(label: String, isOn: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     val colors = LocalPanelColors.current
-    val label = stringResource(R.string.fundamental_editor_widget_public)
-    Row(Modifier.padding(start = 12.dp).pressable(1.05f, label = label) { onChange(!isOn) }
+    Row(modifier.pressable(1.05f, label = label) { onChange(!isOn) }
         .semantics { toggleableState = ToggleableState(isOn) }
         .panelTile(isOn).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText(label, Modifier.silent(), textStyle(12f, 500, colors.ink), maxLines = 1)

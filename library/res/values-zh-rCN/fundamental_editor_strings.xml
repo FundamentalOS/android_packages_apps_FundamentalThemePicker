@@ -23,6 +23,7 @@
     <string name="fundamental_editor_home">主屏幕</string>
     <string name="fundamental_editor_home_later">主屏幕先沿用系统的设置</string>
     <string name="fundamental_editor_clock">时钟</string>
+    <string name="fundamental_editor_lunar">农历</string>
     <string name="fundamental_editor_widgets">小组件</string>
     <string name="fundamental_editor_button_start">左下角按钮</string>
     <string name="fundamental_editor_button_end">右下角按钮</string>

@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import org.fundamentalos.lockscreen.LockscreenState
-import org.fundamentalos.lockscreen.clockHeights
+import org.fundamentalos.lockscreen.clockSpace
 import org.fundamentalos.lockscreen.layout.LockscreenFrame
 import org.fundamentalos.lockscreen.layout.rememberBackdropState
 import org.fundamentalos.lockscreen.layout.topShade
@@ -89,7 +89,7 @@ internal fun LockscreenPreview(
         if (backdrop != null) Box(Modifier.fillMaxSize().topShade(backdrop) { 1f })
 
         // The panel with the widgets needs the bottom, so they move up while it is open.
-        val f = LockscreenFrame(maxWidth, maxHeight, sensor, statusBar, state.config, state.clockHeights(), rowUp = editing?.open == EditPart.Widgets)
+        val f = LockscreenFrame(maxWidth, maxHeight, sensor, statusBar, state.config, state.clockSpace(), rowUp = editing?.open == EditPart.Widgets)
         CompositionLocalProvider(LocalBackdrop provides lit) {
             Box(Modifier.fillMaxSize()) {
                 LockPart(f, state, visible = editing == null, onTap = {})

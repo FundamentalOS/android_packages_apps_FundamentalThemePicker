@@ -88,7 +88,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.fundamentalos.lockscreen.LockscreenState
 import org.fundamentalos.lockscreen.clock.ClockState
-import org.fundamentalos.lockscreen.clockHeights
+import org.fundamentalos.lockscreen.clockSpace
 import org.fundamentalos.lockscreen.config.LockscreenConfig
 import org.fundamentalos.lockscreen.config.Widget
 import org.fundamentalos.lockscreen.layout.LockscreenFrame
@@ -275,7 +275,7 @@ fun EditorScreen(host: EditorHost) {
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = ring }) { Fingerprint(sensor, shown, host.clock) }
                     }
                     if (stage == Stage.Edit && panel == null) EditTargets(
-                        LockscreenFrame(w, h, sensorPlace, statusBar, draft, state.clockHeights()), draft, host.clock, { draft = it }, { panel = it })
+                        LockscreenFrame(w, h, sensorPlace, statusBar, draft, state.clockSpace()), draft, host.clock, { draft = it }, { panel = it })
                     AnimatedVisibility(stage == Stage.Edit && panel == null, enter = fadeIn(), exit = fadeOut()) {
                         CompositionLocalProvider(LocalBackdrop provides lock) {
                             Box(Modifier.fillMaxSize().onPlaced { lock.coordinates = it }) {
@@ -353,8 +353,8 @@ private fun EditTargets(f: LockscreenFrame, config: LockscreenConfig, clock: Clo
             contentDescription = label
             onClick { onClick(); true }
         })
-    lunarDate(clock.minute().toLocalDate(), Locale.getDefault())?.let {
-        Target(it, f.dateBaseline - 30.dp, 44.dp) { onChange(config.copy(lunar = !config.lunar)) }
+    if (f.hasDate) lunarDate(clock.minute().toLocalDate(), Locale.getDefault())?.let {
+        Target(it.toString(), f.dateBaseline - 30.dp, 44.dp) { onChange(config.copy(lunar = !config.lunar)) }
     }
     Target(stringResource(R.string.fundamental_editor_clock), f.clockTop, f.clockHeight) { onOpen(EditPart.Clock) }
     Target(stringResource(R.string.fundamental_editor_widgets), f.rowTop, f.rowHeight) { onOpen(EditPart.Widgets) }

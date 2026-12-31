@@ -23,6 +23,7 @@
     <string name="fundamental_editor_home">Home screen</string>
     <string name="fundamental_editor_home_later">The home screen still uses the settings of the system</string>
     <string name="fundamental_editor_clock">Clock</string>
+    <string name="fundamental_editor_lunar">Lunar calendar</string>
     <string name="fundamental_editor_widgets">Widgets</string>
     <string name="fundamental_editor_button_start">Bottom left button</string>
     <string name="fundamental_editor_button_end">Bottom right button</string>

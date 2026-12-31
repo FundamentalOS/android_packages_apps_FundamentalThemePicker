@@ -107,7 +107,7 @@ internal fun BoxScope.EditableDate(f: LockscreenFrame, state: LockscreenState, e
     val current by rememberUpdatedState(state.config)
     val edit by rememberUpdatedState(editing)
     DatePart(f, state)
-    if (lunarDate(state.clock.minute().toLocalDate(), Locale.getDefault()) == null) return
+    if (!f.hasDate || lunarDate(state.clock.minute().toLocalDate(), Locale.getDefault()) == null) return
     // Around the middle of the text, down to the outline of the clock.
     val middle = f.dateBaseline - 8.4.dp
     val half = f.clockTop - OUTSIDE - BETWEEN - middle
@@ -138,7 +138,7 @@ internal fun BoxScope.EditableClock(f: LockscreenFrame, state: LockscreenState, 
         val own by animateDpAsState(pull ?: f.clockHeight, motion)
         val last = remember { arrayOf(f.clockTop, own) }
         if (id == config.clock) { last[0] = f.clockTop; last[1] = own }
-        ClockView(state.clocks.byId(id), state.clock, config.clockSettings,
+        ClockView(state.clocks.byId(id), state.clock, config.clockSettings, config.lunar,
             Modifier.padding(top = last[0]).fillMaxWidth().height(last[1]))
     }
     if (editing != null) Box(Modifier.align(Alignment.TopCenter).offset(y = top).padding(horizontal = f.side).fillMaxWidth()
